@@ -764,6 +764,9 @@ class TeachingSchedule {
   final bool isFuture;
   final bool isExpired;
   final bool isInactiveCycle;
+  final bool isKbmDisabled;
+  final String? kbmDisabledBadgeLabel;
+  final String? kbmDisabledTitle;
   final String? targetDate;
   final String? targetDateFormatted;
   final String? status;
@@ -784,6 +787,9 @@ class TeachingSchedule {
     this.isFuture = false,
     this.isExpired = false,
     this.isInactiveCycle = false,
+    this.isKbmDisabled = false,
+    this.kbmDisabledBadgeLabel,
+    this.kbmDisabledTitle,
     this.targetDate,
     this.targetDateFormatted,
     this.status,
@@ -880,7 +886,7 @@ class TeachingSchedule {
   }
 
   bool isExpiredSchedule({DateTime? now}) {
-    if (hasJournal) return false;
+    if (hasJournal || isKbmDisabled) return false;
     if (isExpired) return true;
     if (canFillOverride == true) return false;
     final idx = dayIndex(day);
@@ -896,7 +902,7 @@ class TeachingSchedule {
     DateTime? now,
     bool allowWithoutDayMatch = false,
   }) {
-    if (hasJournal) return false;
+    if (hasJournal || isKbmDisabled) return false;
     if (!isCycleActive(activeCycle)) return false;
     if (canFillOverride != null) return canFillOverride!;
     if (isFuture || isExpired) return false;
@@ -926,6 +932,7 @@ class TeachingSchedule {
   }
 
   bool isOngoingAt(DateTime now) {
+    if (isKbmDisabled) return false;
     final startMinutes = parseTimeToMinutes(startTime);
     final endMinutes = parseTimeToMinutes(endTime);
     if (startMinutes == null || endMinutes == null) return false;
@@ -949,6 +956,9 @@ class TeachingSchedule {
     bool? isFuture,
     bool? isExpired,
     bool? isInactiveCycle,
+    bool? isKbmDisabled,
+    String? kbmDisabledBadgeLabel,
+    String? kbmDisabledTitle,
     String? targetDate,
     String? targetDateFormatted,
     String? status,
@@ -969,6 +979,10 @@ class TeachingSchedule {
       isFuture: isFuture ?? this.isFuture,
       isExpired: isExpired ?? this.isExpired,
       isInactiveCycle: isInactiveCycle ?? this.isInactiveCycle,
+      isKbmDisabled: isKbmDisabled ?? this.isKbmDisabled,
+      kbmDisabledBadgeLabel:
+          kbmDisabledBadgeLabel ?? this.kbmDisabledBadgeLabel,
+      kbmDisabledTitle: kbmDisabledTitle ?? this.kbmDisabledTitle,
       targetDate: targetDate ?? this.targetDate,
       targetDateFormatted: targetDateFormatted ?? this.targetDateFormatted,
       status: status ?? this.status,
@@ -1004,6 +1018,13 @@ class TeachingSchedule {
       isFuture: json['is_future'] == true,
       isExpired: json['is_expired'] == true,
       isInactiveCycle: json['is_inactive_cycle'] == true,
+      isKbmDisabled: json['is_kbm_disabled'] == true,
+      kbmDisabledBadgeLabel: json['kbm_disabled_reason'] is Map
+          ? (json['kbm_disabled_reason']['badge_label'])?.toString()
+          : null,
+      kbmDisabledTitle: json['kbm_disabled_reason'] is Map
+          ? (json['kbm_disabled_reason']['title'])?.toString()
+          : null,
       targetDate: json['target_date']?.toString(),
       targetDateFormatted: json['target_date_formatted']?.toString(),
       status: json['status']?.toString(),
@@ -1135,6 +1156,153 @@ class TeachingJournal {
       sickCount: sakit,
       absentCount: alpa,
       attendances: parsedAttendances,
+    );
+  }
+}
+
+
+class PklPendingDate {
+  final String date;
+  final String dateLabel;
+  final String? deadlineAt;
+  final String deadlineLabel;
+
+  const PklPendingDate({
+    required this.date,
+    required this.dateLabel,
+    this.deadlineAt,
+    required this.deadlineLabel,
+  });
+
+  factory PklPendingDate.fromJson(Map<String, dynamic> json) {
+    return PklPendingDate(
+      date: (json['date'] ?? '').toString(),
+      dateLabel: (json['date_label'] ?? json['date'] ?? '').toString(),
+      deadlineAt: json['deadline_at']?.toString(),
+      deadlineLabel: (json['deadline_label'] ?? '').toString(),
+    );
+  }
+}
+
+class PklStatus {
+  final bool isActive;
+  final bool isPklToday;
+  final bool isMandatoryToday;
+  final bool isWeekendOptional;
+  final int? eventId;
+  final String? eventTitle;
+  final String? startDate;
+  final String? endDate;
+  final bool hasFilledToday;
+  final bool canFillToday;
+  final bool hasUnfilledYesterday;
+  final List<PklPendingDate> pendingDates;
+  final String? deadlineAt;
+  final String? deadlineLabel;
+  final int filledCount;
+  final String? lastWorkplaceName;
+
+  const PklStatus({
+    this.isActive = false,
+    this.isPklToday = false,
+    this.isMandatoryToday = false,
+    this.isWeekendOptional = false,
+    this.eventId,
+    this.eventTitle,
+    this.startDate,
+    this.endDate,
+    this.hasFilledToday = false,
+    this.canFillToday = false,
+    this.hasUnfilledYesterday = false,
+    this.pendingDates = const [],
+    this.deadlineAt,
+    this.deadlineLabel,
+    this.filledCount = 0,
+    this.lastWorkplaceName,
+  });
+
+  factory PklStatus.inactive() => const PklStatus();
+
+  factory PklStatus.fromJson(Map<String, dynamic> json) {
+    final rawPending = json['pending_dates'];
+    final parsedPending = rawPending is List
+        ? rawPending
+            .whereType<Map<String, dynamic>>()
+            .map(PklPendingDate.fromJson)
+            .toList()
+        : const <PklPendingDate>[];
+
+    return PklStatus(
+      isActive: json['is_active'] == true,
+      isPklToday: json['is_pkl_today'] == true,
+      isMandatoryToday: json['is_mandatory_today'] == true,
+      isWeekendOptional: json['is_weekend_optional'] == true,
+      eventId: (json['event_id'] as num?)?.toInt(),
+      eventTitle: json['event_title']?.toString(),
+      startDate: json['start_date']?.toString(),
+      endDate: json['end_date']?.toString(),
+      hasFilledToday: json['has_filled_today'] == true,
+      canFillToday: json['can_fill_today'] == true,
+      hasUnfilledYesterday: json['has_unfilled_yesterday'] == true,
+      pendingDates: parsedPending,
+      deadlineAt: json['deadline_at']?.toString(),
+      deadlineLabel: json['deadline_label']?.toString(),
+      filledCount: (json['filled_count'] as num?)?.toInt() ?? 0,
+      lastWorkplaceName: json['last_workplace_name']?.toString(),
+    );
+  }
+}
+
+class PklJournal {
+  final String id;
+  final String date;
+  final String dateFormatted;
+  final String status;
+  final String? workplaceName;
+  final String activityDescription;
+  final String? notes;
+  final String? photoUrl;
+  final String? classroomName;
+  final String? eventTitle;
+  final DateTime? submittedAt;
+
+  const PklJournal({
+    required this.id,
+    required this.date,
+    required this.dateFormatted,
+    required this.status,
+    this.workplaceName,
+    required this.activityDescription,
+    this.notes,
+    this.photoUrl,
+    this.classroomName,
+    this.eventTitle,
+    this.submittedAt,
+  });
+
+  bool get canEditNow {
+    final parsed = DateTime.tryParse(date);
+    if (parsed == null) return false;
+    final deadline = DateTime(parsed.year, parsed.month, parsed.day + 1, 23, 59, 59);
+    return !DateTime.now().isAfter(deadline);
+  }
+
+  factory PklJournal.fromJson(Map<String, dynamic> json) {
+    final rawDate = (json['date'] ?? '').toString();
+    return PklJournal(
+      id: (json['id'] ?? '').toString(),
+      date: rawDate,
+      dateFormatted: (json['date_formatted'] ?? rawDate).toString(),
+      status: (json['status'] ?? 'Hadir').toString(),
+      workplaceName: json['workplace_name']?.toString(),
+      activityDescription: (json['activity_description'] ?? '').toString(),
+      notes: json['notes']?.toString(),
+      photoUrl: json['activity_photo_url']?.toString(),
+      classroomName: json['classroom_name']?.toString(),
+      eventTitle: json['event_title']?.toString(),
+      submittedAt: json['submitted_at'] != null
+          ? DateTime.tryParse(json['submitted_at'].toString())
+          : null,
     );
   }
 }

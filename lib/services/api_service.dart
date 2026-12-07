@@ -400,6 +400,85 @@ class ApiService {
   Future<ApiResponse> deleteStudentLeaveRequest(String id) =>
       delete('/student/leave-requests/$id');
 
+  Future<ApiResponse> fetchStudentPklJournals({
+    int? month,
+    int? year,
+    int page = 1,
+  }) {
+    final q = <String, String>{'page': page.toString()};
+    if (month != null) q['month'] = month.toString();
+    if (year != null) q['year'] = year.toString();
+    return get('/student/pkl-journals', query: q);
+  }
+
+  Future<ApiResponse> storeStudentPklJournal({
+    required String date,
+    required String status,
+    String? workplaceName,
+    required String activityDescription,
+    String? notes,
+    String? photoFilePath,
+    Uint8List? photoBytes,
+    String? photoFileName,
+  }) {
+    final fields = <String, String>{
+      'date': date,
+      'status': status,
+      if (workplaceName != null && workplaceName.isNotEmpty)
+        'workplace_name': workplaceName,
+      'activity_description': activityDescription,
+      if (notes != null && notes.isNotEmpty) 'notes': notes,
+    };
+
+    if (photoFilePath != null || photoBytes != null) {
+      return postMultipart(
+        '/student/pkl-journals',
+        fields: fields,
+        fileField: 'activity_photo',
+        filePath: photoFilePath,
+        fileBytes: photoBytes,
+        fileName: photoFileName,
+      );
+    }
+
+    return post('/student/pkl-journals', fields);
+  }
+
+  Future<ApiResponse> updateStudentPklJournal({
+    required String id,
+    required String status,
+    String? workplaceName,
+    required String activityDescription,
+    String? notes,
+    String? photoFilePath,
+    Uint8List? photoBytes,
+    String? photoFileName,
+  }) {
+    final fields = <String, String>{
+      'status': status,
+      if (workplaceName != null && workplaceName.isNotEmpty)
+        'workplace_name': workplaceName,
+      'activity_description': activityDescription,
+      if (notes != null && notes.isNotEmpty) 'notes': notes,
+    };
+
+    if (photoFilePath != null || photoBytes != null) {
+      return postMultipart(
+        '/student/pkl-journals/$id',
+        fields: {
+          '_method': 'PUT',
+          ...fields,
+        },
+        fileField: 'activity_photo',
+        filePath: photoFilePath,
+        fileBytes: photoBytes,
+        fileName: photoFileName,
+      );
+    }
+
+    return put('/student/pkl-journals/$id', fields);
+  }
+
   // ===========================================================================
   // TEACHER ENDPOINTS (`/api/teacher/*`)
   // ===========================================================================

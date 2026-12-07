@@ -49,6 +49,9 @@ class AppState extends ChangeNotifier {
     List<TeachingJournal>? teachingJournals,
     List<AcademicEventInfo>? calendarEvents,
     List<ReferenceOption>? classrooms,
+    PklStatus? pklStatus,
+    List<PklJournal>? pklJournals,
+    bool isKbmDisabledToday = false,
   }) {
     final state = AppState(
       apiService: apiService,
@@ -85,6 +88,13 @@ class AppState extends ChangeNotifier {
     if (calendarEvents != null) {
       state._calendarEvents = calendarEvents;
     }
+    if (pklStatus != null) {
+      state._pklStatus = pklStatus;
+    }
+    if (pklJournals != null) {
+      state._pklJournals = pklJournals;
+    }
+    state._isKbmDisabledToday = isKbmDisabledToday;
     return state;
   }
 
@@ -155,6 +165,27 @@ class AppState extends ChangeNotifier {
   AcademicEventInfo _todayEvent = AcademicEventInfo.unconfigured();
   AcademicEventInfo get todayEvent => _todayEvent;
 
+  PklStatus _pklStatus = PklStatus.inactive();
+  PklStatus get pklStatus => _pklStatus;
+
+  bool _isKbmDisabledToday = false;
+  bool get isKbmDisabledToday => _isKbmDisabledToday;
+
+  String? _kbmDisabledBadgeLabel;
+  String? get kbmDisabledBadgeLabel => _kbmDisabledBadgeLabel;
+
+  String? _kbmDisabledTitle;
+  String? get kbmDisabledTitle => _kbmDisabledTitle;
+
+  List<PklJournal> _pklJournals = [];
+  List<PklJournal> get pklJournals => _pklJournals;
+
+  bool _isLoadingPklJournals = false;
+  bool get isLoadingPklJournals => _isLoadingPklJournals;
+
+  String? _pklJournalsError;
+  String? get pklJournalsError => _pklJournalsError;
+
   // ===========================================================================
   // LOADING & ERROR STATES PER FEATURE
   // ===========================================================================
@@ -212,7 +243,8 @@ class AppState extends ChangeNotifier {
   int get pendingLeaveCount => _pendingLeaveCount;
 
   List<TeachingSchedule> _todaySchedules = [];
-  List<TeachingSchedule> get todaySchedules => _todaySchedules;
+  List<TeachingSchedule> get todaySchedules =>
+      _isKbmDisabledToday ? const [] : _todaySchedules;
 
   List<TeachingSchedule> _teachingSchedules = [];
   List<TeachingSchedule> get teachingSchedules => _teachingSchedules;
@@ -334,11 +366,12 @@ class AppState extends ChangeNotifier {
   int get totalTodaySchedulesCount => _todaySchedules.length;
   int get filledJournalsTodayCount =>
       _todaySchedules.where((s) => s.hasJournal).length;
-  int get unfilledJournalsTodayCount =>
-      _todaySchedules.where((s) => !s.hasJournal).length;
+  int get unfilledJournalsTodayCount => _todaySchedules
+      .where((s) => !s.hasJournal && !s.isKbmDisabled)
+      .length;
 
   bool canFillScheduleToday(TeachingSchedule schedule) {
-    if (schedule.hasJournal) return false;
+    if (schedule.hasJournal || schedule.isKbmDisabled) return false;
     if (!schedule.isCycleActive(_activeCycle)) return false;
     if (schedule.canFillOverride != null) return schedule.canFillOverride!;
     if (schedule.isFuture || schedule.isExpired) return false;
@@ -364,6 +397,11 @@ class AppState extends ChangeNotifier {
   String? journalIneligibilityReason(TeachingSchedule schedule) {
     if (schedule.hasJournal) {
       return 'Jurnal untuk jadwal mengajar ini sudah diisi hari ini. Setiap jadwal hanya dapat diisi 1 kali.';
+    }
+    if (schedule.isKbmDisabled) {
+      final badge = schedule.kbmDisabledBadgeLabel ?? 'Non-KBM';
+      final title = schedule.kbmDisabledTitle ?? 'Agenda Akademik';
+      return 'Kelas ${schedule.className} sedang $badge ($title), sehingga guru tidak perlu mengisi jurnal KBM.';
     }
     if (canFillScheduleToday(schedule)) return null;
     if (!schedule.isCycleActive(_activeCycle)) {
@@ -392,12 +430,16 @@ class AppState extends ChangeNotifier {
   // ===========================================================================
   Timer? _scheduleMonitoringTimer;
   final Set<String> _notifiedEndingScheduleIds = {};
+  final Set<String> _notifiedPklReminderKeys = {};
 
   void startScheduleMonitoring() {
     _scheduleMonitoringTimer?.cancel();
     _scheduleMonitoringTimer = Timer.periodic(
       const Duration(seconds: 30),
-      (_) => checkScheduleEndingSoon(),
+      (_) {
+        checkScheduleEndingSoon();
+        checkPklJournalReminder();
+      },
     );
   }
 
@@ -406,12 +448,40 @@ class AppState extends ChangeNotifier {
     _scheduleMonitoringTimer = null;
   }
 
+  void checkPklJournalReminder({DateTime? now}) {
+    if (_currentUser?.role != UserRole.siswa) return;
+    if (!_pklStatus.isActive || _pklStatus.pendingDates.isEmpty) return;
+
+    final current = now ?? DateTime.now();
+    // Picu pengingat lokal jika kemarin belum diisi (batas akhir hari ini) atau sudah sore (>= 15:00)
+    final shouldNotifyNow =
+        _pklStatus.hasUnfilledYesterday || current.hour >= 15;
+    if (!shouldNotifyNow) return;
+
+    final pending = _pklStatus.pendingDates.first;
+    final slot = current.hour >= 20 ? 'evening' : 'afternoon';
+    final key = '${pending.date}_$slot';
+    if (_notifiedPklReminderKeys.contains(key)) return;
+    _notifiedPklReminderKeys.add(key);
+
+    InAppNotificationService.show(
+      title: 'Pengingat Jurnal PKL',
+      message:
+          'Anda belum mengisi Jurnal PKL untuk ${pending.dateLabel}. Batas pengisian: ${pending.deadlineLabel}.',
+      primaryActionLabel: 'Isi Jurnal PKL',
+      secondaryActionLabel: 'Tutup',
+      sendToSystemNotification: true,
+      payload: 'siswa_pkl_journal_input',
+    );
+  }
+
   void checkScheduleEndingSoon() {
     if (_todaySchedules.isEmpty) return;
 
     final now = DateTime.now();
     for (int i = 0; i < _todaySchedules.length; i++) {
       final schedule = _todaySchedules[i];
+      if (schedule.isKbmDisabled) continue;
       if (_notifiedEndingScheduleIds.contains(schedule.id)) continue;
 
       final parts = schedule.endTime.split(':');
@@ -652,6 +722,13 @@ class AppState extends ChangeNotifier {
 
     _studentSummary = const StudentAttendanceSummary();
     _homeroomSummary = const HomeroomAttendanceSummary();
+    _pklStatus = PklStatus.inactive();
+    _isKbmDisabledToday = false;
+    _kbmDisabledBadgeLabel = null;
+    _kbmDisabledTitle = null;
+    _pklJournals = [];
+    _pklJournalsError = null;
+    _notifiedPklReminderKeys.clear();
     _pendingLeaveCount = 0;
     _todaySchedules = [];
     _teachingSchedules = [];
@@ -770,6 +847,24 @@ class AppState extends ChangeNotifier {
 
       _pendingLeaveCount = (map['pending_leave_count'] as num?)?.toInt() ?? 0;
 
+      if (map['pkl_status'] is Map<String, dynamic>) {
+        _pklStatus = PklStatus.fromJson(
+          map['pkl_status'] as Map<String, dynamic>,
+        );
+      } else {
+        _pklStatus = PklStatus.inactive();
+      }
+
+      _isKbmDisabledToday = map['is_kbm_disabled'] == true;
+      if (map['kbm_disabled_reason'] is Map<String, dynamic>) {
+        final reasonMap = map['kbm_disabled_reason'] as Map<String, dynamic>;
+        _kbmDisabledBadgeLabel = reasonMap['badge_label']?.toString();
+        _kbmDisabledTitle = reasonMap['title']?.toString();
+      } else {
+        _kbmDisabledBadgeLabel = null;
+        _kbmDisabledTitle = null;
+      }
+
       final rawSchedules = map['today_schedules'];
       if (rawSchedules is List) {
         _todaySchedules = rawSchedules
@@ -809,6 +904,101 @@ class AppState extends ChangeNotifier {
 
     _isLoadingDashboard = false;
     notifyListeners();
+    checkPklJournalReminder();
+  }
+
+  Future<void> fetchStudentPklJournalsData({int? month, int? year}) async {
+    _isLoadingPklJournals = true;
+    _pklJournalsError = null;
+    notifyListeners();
+
+    final res = await _apiService.fetchStudentPklJournals(
+      month: month,
+      year: year,
+    );
+    if (!res.success) {
+      _isLoadingPklJournals = false;
+      _pklJournalsError = res.message;
+      notifyListeners();
+      return;
+    }
+
+    if (res.data is Map<String, dynamic>) {
+      final map = res.data as Map<String, dynamic>;
+      if (map['pkl_status'] is Map<String, dynamic>) {
+        _pklStatus = PklStatus.fromJson(
+          map['pkl_status'] as Map<String, dynamic>,
+        );
+      }
+      final list = _extractList(map['journals']);
+      _pklJournals = list.map(PklJournal.fromJson).toList();
+    } else {
+      final list = _extractList(res.data);
+      _pklJournals = list.map(PklJournal.fromJson).toList();
+    }
+
+    _isLoadingPklJournals = false;
+    notifyListeners();
+  }
+
+  Future<ApiResponse> submitStudentPklJournal({
+    required DateTime date,
+    required String status,
+    String? workplaceName,
+    required String activityDescription,
+    String? notes,
+    String? photoFilePath,
+    Uint8List? photoBytes,
+    String? photoFileName,
+  }) async {
+    final res = await _apiService.storeStudentPklJournal(
+      date: DateFormat('yyyy-MM-dd').format(date),
+      status: status,
+      workplaceName: workplaceName,
+      activityDescription: activityDescription,
+      notes: notes,
+      photoFilePath: photoFilePath,
+      photoBytes: photoBytes,
+      photoFileName: photoFileName,
+    );
+
+    if (res.success) {
+      await Future.wait([
+        fetchStudentDashboardData(),
+        fetchStudentPklJournalsData(),
+      ]);
+    }
+    return res;
+  }
+
+  Future<ApiResponse> updateStudentPklJournal({
+    required String id,
+    required String status,
+    String? workplaceName,
+    required String activityDescription,
+    String? notes,
+    String? photoFilePath,
+    Uint8List? photoBytes,
+    String? photoFileName,
+  }) async {
+    final res = await _apiService.updateStudentPklJournal(
+      id: id,
+      status: status,
+      workplaceName: workplaceName,
+      activityDescription: activityDescription,
+      notes: notes,
+      photoFilePath: photoFilePath,
+      photoBytes: photoBytes,
+      photoFileName: photoFileName,
+    );
+
+    if (res.success) {
+      await Future.wait([
+        fetchStudentDashboardData(),
+        fetchStudentPklJournalsData(),
+      ]);
+    }
+    return res;
   }
 
   Future<void> fetchStudentSchedulesData({
@@ -859,11 +1049,15 @@ class AppState extends ChangeNotifier {
       if (_teachingSchedules.isNotEmpty && cycle == null) {
         _activeCycle = _teachingSchedules.first.cycle;
       }
-      final todayName = DateFormat('EEEE', 'id_ID').format(DateTime.now());
-      final matchedToday = _teachingSchedules
-          .where((s) => s.day.toLowerCase() == todayName.toLowerCase())
-          .toList();
-      _todaySchedules = matchedToday;
+      if (_isKbmDisabledToday) {
+        _todaySchedules = [];
+      } else {
+        final todayName = DateFormat('EEEE', 'id_ID').format(DateTime.now());
+        final matchedToday = _teachingSchedules
+            .where((s) => s.day.toLowerCase() == todayName.toLowerCase())
+            .toList();
+        _todaySchedules = matchedToday;
+      }
     }
 
     _isLoadingSchedules = false;

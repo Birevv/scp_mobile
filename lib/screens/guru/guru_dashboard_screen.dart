@@ -457,17 +457,26 @@ class GuruDashboardScreen extends StatelessWidget {
                       itemBuilder: (context, index) {
                         final s = activeSchedules[index];
                         final bool isFilled = s.hasJournal;
+                        final bool isKbmDisabled = !isFilled && s.isKbmDisabled;
+                        final String kbmBadge =
+                            s.kbmDisabledBadgeLabel ?? s.statusLabel ?? 'Sedang PKL';
 
                         return SoftCard(
                           padding: const EdgeInsets.all(AppSpacing.lg),
                           borderRadius: AppSpacing.radiusLarge,
-                          border: !isFilled
+                          border: isKbmDisabled
                               ? Border.all(
-                                  color: AppColors.statusSakit
-                                      .withValues(alpha: 0.55),
+                                  color: AppColors.secondaryTeal
+                                      .withValues(alpha: 0.45),
                                   width: 1.2,
                                 )
-                              : null,
+                              : (!isFilled
+                                  ? Border.all(
+                                      color: AppColors.statusSakit
+                                          .withValues(alpha: 0.55),
+                                      width: 1.2,
+                                    )
+                                  : null),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -480,16 +489,22 @@ class GuruDashboardScreen extends StatelessWidget {
                                     decoration: BoxDecoration(
                                       color: isFilled
                                           ? AppColors.alertGreenBg
-                                          : AppColors.alertAmberBg,
+                                          : (isKbmDisabled
+                                              ? AppColors.lightTealBg
+                                              : AppColors.alertAmberBg),
                                       borderRadius: BorderRadius.circular(13),
                                     ),
                                     child: Icon(
                                       isFilled
                                           ? Icons.fact_check_rounded
-                                          : Icons.menu_book_rounded,
+                                          : (isKbmDisabled
+                                              ? Icons.work_outline_rounded
+                                              : Icons.menu_book_rounded),
                                       color: isFilled
                                           ? AppColors.statusHadir
-                                          : AppColors.statusSakit,
+                                          : (isKbmDisabled
+                                              ? AppColors.secondaryTeal
+                                              : AppColors.statusSakit),
                                       size: 21,
                                     ),
                                   ),
@@ -514,7 +529,7 @@ class GuruDashboardScreen extends StatelessWidget {
                                               ),
                                             ),
                                             const SizedBox(width: 6),
-                                            // Badge Sudah Terisi / Belum Diisi
+                                            // Badge Sudah Terisi / Sedang PKL / Belum Diisi
                                             Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
@@ -524,7 +539,10 @@ class GuruDashboardScreen extends StatelessWidget {
                                               decoration: BoxDecoration(
                                                 color: isFilled
                                                     ? AppColors.statusApprovedBg
-                                                    : AppColors.statusPendingBg,
+                                                    : (isKbmDisabled
+                                                        ? AppColors.lightTealBg
+                                                        : AppColors
+                                                            .statusPendingBg),
                                                 borderRadius:
                                                     BorderRadius.circular(
                                                   AppSpacing.radiusPill,
@@ -533,14 +551,19 @@ class GuruDashboardScreen extends StatelessWidget {
                                               child: Text(
                                                 isFilled
                                                     ? 'Sudah Terisi'
-                                                    : 'Belum Diisi',
+                                                    : (isKbmDisabled
+                                                        ? kbmBadge
+                                                        : 'Belum Diisi'),
                                                 style: AppTypography.microBadge
                                                     .copyWith(
                                                   color: isFilled
                                                       ? AppColors
                                                           .statusApprovedText
-                                                      : AppColors
-                                                          .statusPendingText,
+                                                      : (isKbmDisabled
+                                                          ? AppColors
+                                                              .secondaryTeal
+                                                          : AppColors
+                                                              .statusPendingText),
                                                   fontWeight: FontWeight.w600,
                                                   fontSize: 10,
                                                 ),
@@ -607,7 +630,25 @@ class GuruDashboardScreen extends StatelessWidget {
                                           ),
                                         ),
                                       )
-                                    : ElevatedButton.icon(
+                                    : isKbmDisabled
+                                        ? Container(
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: AppColors.lightTealBg,
+                                              borderRadius:
+                                                  BorderRadius.circular(11),
+                                            ),
+                                            child: Text(
+                                              'Bebas Jurnal (${s.kbmDisabledTitle ?? kbmBadge})',
+                                              style: AppTypography.microBadge
+                                                  .copyWith(
+                                                color: AppColors.secondaryTeal,
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          )
+                                        : ElevatedButton.icon(
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor:
                                               AppColors.primaryIndigo,

@@ -18,6 +18,8 @@ import 'screens/siswa/siswa_schedule_screen.dart';
 import 'screens/siswa/siswa_history_screen.dart';
 import 'screens/siswa/siswa_leave_request_screen.dart';
 import 'screens/siswa/siswa_leave_status_screen.dart';
+import 'screens/siswa/siswa_pkl_journal_list_screen.dart';
+import 'screens/siswa/siswa_pkl_journal_input_screen.dart';
 import 'screens/guru/guru_dashboard_screen.dart';
 import 'screens/guru/guru_schedule_input_screen.dart';
 import 'screens/guru/guru_my_schedule_screen.dart';
@@ -105,6 +107,8 @@ class _ScpMainShellState extends State<ScpMainShell> {
   bool _splashCompleted = false;
   LeaveRequest? _selectedLeaveDetail;
   TeachingJournal? _selectedJournalToEdit;
+  PklJournal? _selectedPklJournalToEdit;
+  DateTime? _selectedPklInitialDate;
   final List<String> _routeHistory = [];
 
   @override
@@ -408,6 +412,34 @@ class _ScpMainShellState extends State<ScpMainShell> {
           state: widget.state,
           onBack: null,
           onNewRequest: () => _navigateTo('siswa_leave_request'),
+        );
+
+      case 'siswa_pkl_journals':
+        return SiswaPklJournalListScreen(
+          state: widget.state,
+          onBack: _navigateBack,
+          onOpenInput: ({DateTime? initialDate, PklJournal? editingJournal}) {
+            setState(() {
+              _selectedPklInitialDate = initialDate;
+              _selectedPklJournalToEdit = editingJournal;
+            });
+            _navigateTo('siswa_pkl_journal_input');
+          },
+        );
+
+      case 'siswa_pkl_journal_input':
+        return SiswaPklJournalInputScreen(
+          state: widget.state,
+          onBack: _navigateBack,
+          initialDate: _selectedPklInitialDate,
+          editingJournal: _selectedPklJournalToEdit,
+          onSuccess: () {
+            setState(() {
+              _selectedPklInitialDate = null;
+              _selectedPklJournalToEdit = null;
+            });
+            _navigateTo('siswa_pkl_journals');
+          },
         );
 
       // Guru screens

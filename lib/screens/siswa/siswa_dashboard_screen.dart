@@ -117,6 +117,83 @@ class _SiswaDashboardScreenState extends State<SiswaDashboardScreen> {
                       const SizedBox(height: AppSpacing.lg),
                     ],
 
+                    // 1B. BANNER PENGINGAT JURNAL PKL (HANYA MUNCUL SAAT PERIODE PKL AKTIF)
+                    if (state.pklStatus.isActive &&
+                        state.pklStatus.pendingDates.isNotEmpty) ...[
+                      SoftCard(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        border: Border.all(
+                          color: AppColors.statusWarning.withValues(alpha: 0.45),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.statusPendingBg,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.work_history_rounded,
+                                    color: AppColors.statusWarning,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Pengingat Pengisian Jurnal PKL',
+                                        style: AppTypography.cardTitle,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        state.pklStatus.deadlineLabel ??
+                                            'Segera isi jurnal PKL sebelum batas waktu 1 hari berakhir.',
+                                        style: AppTypography.smallHint.copyWith(
+                                          color: AppColors.statusWarning,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 44,
+                              child: ElevatedButton.icon(
+                                onPressed: () =>
+                                    onNavigate('siswa_pkl_journal_input'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primaryIndigo,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.edit_note_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Isi Jurnal PKL Sekarang'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
+
                     // 2. CARD INFORMASI HARI INI
                     TodayInfoCard(
                       formattedDate: state.currentDateLabel,
@@ -160,6 +237,17 @@ class _SiswaDashboardScreenState extends State<SiswaDashboardScreen> {
                     MenuGrid(
                       sectionTitle: 'Akses Cepat',
                       items: [
+                        if (state.pklStatus.isActive)
+                          MenuItemData(
+                            label: 'Jurnal PKL',
+                            icon: Icons.work_outline_rounded,
+                            iconColor: AppColors.secondaryTeal,
+                            bgColor: AppColors.lightTealBg,
+                            badge: state.pklStatus.pendingDates.isNotEmpty
+                                ? '${state.pklStatus.pendingDates.length}'
+                                : null,
+                            onTap: () => onNavigate('siswa_pkl_journals'),
+                          ),
                         MenuItemData(
                           label: 'Jadwal Pelajaran',
                           icon: Icons.calendar_month_rounded,
@@ -317,6 +405,34 @@ class _SiswaDashboardScreenState extends State<SiswaDashboardScreen> {
                     if (state.isLoadingDashboard && todaySchedules.isEmpty)
                       const DataLoadingCard(
                         message: 'Memuat jadwal hari ini...',
+                      )
+                    else if (state.isKbmDisabledToday)
+                      SoftCard(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        border: Border.all(
+                          color: AppColors.secondaryTeal.withValues(alpha: 0.35),
+                        ),
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Icons.work_outline_rounded,
+                              color: AppColors.secondaryTeal,
+                              size: 32,
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              'Jadwal Pelajaran Hari Ini Dinonaktifkan (${state.kbmDisabledBadgeLabel ?? 'Non-KBM'})',
+                              style: AppTypography.cardTitle,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${state.kbmDisabledTitle ?? 'Agenda sekolah'} sedang berlangsung, sehingga KBM reguler di kelas dinonaktifkan.',
+                              style: AppTypography.smallHint,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
                       )
                     else if (todaySchedules.isEmpty)
                       SoftCard(
