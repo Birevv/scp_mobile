@@ -41,6 +41,7 @@ class _SiswaPklJournalInputScreenState
 
   late DateTime _selectedDate;
   String _selectedStatus = 'Hadir';
+  String _selectedWorkMode = 'WFO';
   XFile? _pickedPhoto;
   Uint8List? _photoBytes;
   bool _isSubmitting = false;
@@ -54,6 +55,7 @@ class _SiswaPklJournalInputScreenState
       final j = widget.editingJournal!;
       _selectedDate = DateTime.tryParse(j.date) ?? DateTime.now();
       _selectedStatus = j.status;
+      _selectedWorkMode = j.workMode ?? 'WFO';
       _workplaceController.text = j.workplaceName ?? '';
       _activityController.text = j.activityDescription;
       _notesController.text = j.notes ?? '';
@@ -139,6 +141,7 @@ class _SiswaPklJournalInputScreenState
         ? await widget.state.updateStudentPklJournal(
             id: widget.editingJournal!.id,
             status: _selectedStatus,
+            workMode: _selectedStatus == 'Hadir' ? _selectedWorkMode : null,
             workplaceName: _workplaceController.text.trim(),
             activityDescription: _activityController.text.trim(),
             notes: _notesController.text.trim(),
@@ -149,6 +152,7 @@ class _SiswaPklJournalInputScreenState
         : await widget.state.submitStudentPklJournal(
             date: _selectedDate,
             status: _selectedStatus,
+            workMode: _selectedStatus == 'Hadir' ? _selectedWorkMode : null,
             workplaceName: _workplaceController.text.trim(),
             activityDescription: _activityController.text.trim(),
             notes: _notesController.text.trim(),
@@ -313,6 +317,36 @@ class _SiswaPklJournalInputScreenState
                             }).toList(),
                           ),
 
+                          if (_selectedStatus == 'Hadir') ...[
+                            const SizedBox(height: AppSpacing.md),
+                            Text(
+                              'Mode / Lokasi Kerja',
+                              style: AppTypography.cardTitle,
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: ['WFO', 'WFA', 'WFC', 'WFH'].map((mode) {
+                                final isSelected = _selectedWorkMode == mode;
+                                return ChoiceChip(
+                                  label: Text(mode),
+                                  selected: isSelected,
+                                  onSelected: (_) => setState(() {
+                                    _selectedWorkMode = mode;
+                                  }),
+                                  selectedColor: AppColors.primaryIndigo,
+                                  labelStyle: TextStyle(
+                                    color: isSelected
+                                        ? Colors.white
+                                        : AppColors.textPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+
                           const SizedBox(height: AppSpacing.lg),
                           TextFormField(
                             controller: _workplaceController,
@@ -379,6 +413,41 @@ class _SiswaPklJournalInputScreenState
                                 height: 180,
                                 width: double.infinity,
                                 fit: BoxFit.cover,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                          ] else if (_isEditMode &&
+                              widget.state.apiService.resolveMediaUrl(
+                                    widget.editingJournal?.photoUrl,
+                                  ) !=
+                                  null) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                height: 180,
+                                width: double.infinity,
+                                color: AppColors.background,
+                                child: Image.network(
+                                  widget.state.apiService.resolveMediaUrl(
+                                    widget.editingJournal?.photoUrl,
+                                  )!,
+                                  fit: BoxFit.cover,
+                                  loadingBuilder: (context, child, progress) {
+                                    if (progress == null) return child;
+                                    return const Center(
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    );
+                                  },
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      Center(
+                                    child: Text(
+                                      'Foto tersimpan tidak dapat dimuat',
+                                      style: AppTypography.smallHint,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: AppSpacing.sm),

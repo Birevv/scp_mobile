@@ -1258,6 +1258,9 @@ class PklJournal {
   final String date;
   final String dateFormatted;
   final String status;
+  final String? workMode;
+  final String validationStatus;
+  final bool? serverCanEdit;
   final String? workplaceName;
   final String activityDescription;
   final String? notes;
@@ -1271,6 +1274,9 @@ class PklJournal {
     required this.date,
     required this.dateFormatted,
     required this.status,
+    this.workMode,
+    this.validationStatus = 'pending',
+    this.serverCanEdit,
     this.workplaceName,
     required this.activityDescription,
     this.notes,
@@ -1281,6 +1287,8 @@ class PklJournal {
   });
 
   bool get canEditNow {
+    if (validationStatus == 'approved') return false;
+    if (serverCanEdit != null) return serverCanEdit!;
     final parsed = DateTime.tryParse(date);
     if (parsed == null) return false;
     final deadline = DateTime(parsed.year, parsed.month, parsed.day + 1, 23, 59, 59);
@@ -1294,6 +1302,9 @@ class PklJournal {
       date: rawDate,
       dateFormatted: (json['date_formatted'] ?? rawDate).toString(),
       status: (json['status'] ?? 'Hadir').toString(),
+      workMode: json['work_mode']?.toString(),
+      validationStatus: (json['validation_status'] ?? 'pending').toString(),
+      serverCanEdit: json['can_edit'] is bool ? json['can_edit'] as bool : null,
       workplaceName: json['workplace_name']?.toString(),
       activityDescription: (json['activity_description'] ?? '').toString(),
       notes: json['notes']?.toString(),

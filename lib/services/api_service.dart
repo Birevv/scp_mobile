@@ -44,6 +44,42 @@ class ApiService {
   String? get authToken => _authToken;
   bool get hasToken => _authToken != null && _authToken!.isNotEmpty;
 
+  /// Menormalisasi URL foto/media dari API agar cocok dengan origin server aktif
+  /// (mencegah kegagalan load di Android saat URL mengandung localhost/127.0.0.1 atau path relatif).
+  String? resolveMediaUrl(String? rawUrl) {
+    if (rawUrl == null) return null;
+    final trimmed = rawUrl.trim().replaceAll('\\', '/');
+    if (trimmed.isEmpty) return null;
+
+    final baseUri = Uri.tryParse(_baseUrl);
+    final origin = baseUri != null && baseUri.hasScheme && baseUri.host.isNotEmpty
+        ? '${baseUri.scheme}://${baseUri.host}${baseUri.hasPort ? ':${baseUri.port}' : ''}'
+        : _baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      final mediaUri = Uri.tryParse(trimmed);
+      if (mediaUri != null &&
+          (mediaUri.host == 'localhost' || mediaUri.host == '127.0.0.1') &&
+          origin.isNotEmpty) {
+        final cleanPath = mediaUri.path.startsWith('/')
+            ? mediaUri.path
+            : '/${mediaUri.path}';
+        return '$origin$cleanPath';
+      }
+      return trimmed;
+    }
+
+    if (trimmed.startsWith('/')) {
+      return '$origin$trimmed';
+    }
+
+    if (trimmed.startsWith('storage/')) {
+      return '$origin/$trimmed';
+    }
+
+    return '$origin/storage/$trimmed';
+  }
+
   void setBaseUrl(String url) {
     final trimmed = url.trim();
     if (trimmed.isEmpty) return;
@@ -414,6 +450,7 @@ class ApiService {
   Future<ApiResponse> storeStudentPklJournal({
     required String date,
     required String status,
+    String? workMode,
     String? workplaceName,
     required String activityDescription,
     String? notes,
@@ -424,6 +461,7 @@ class ApiService {
     final fields = <String, String>{
       'date': date,
       'status': status,
+      if (workMode != null && workMode.isNotEmpty) 'work_mode': workMode,
       if (workplaceName != null && workplaceName.isNotEmpty)
         'workplace_name': workplaceName,
       'activity_description': activityDescription,
@@ -447,6 +485,7 @@ class ApiService {
   Future<ApiResponse> updateStudentPklJournal({
     required String id,
     required String status,
+    String? workMode,
     String? workplaceName,
     required String activityDescription,
     String? notes,
@@ -456,6 +495,7 @@ class ApiService {
   }) {
     final fields = <String, String>{
       'status': status,
+      if (workMode != null && workMode.isNotEmpty) 'work_mode': workMode,
       if (workplaceName != null && workplaceName.isNotEmpty)
         'workplace_name': workplaceName,
       'activity_description': activityDescription,

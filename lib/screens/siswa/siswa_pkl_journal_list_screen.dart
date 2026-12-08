@@ -62,6 +62,84 @@ class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
     }
   }
 
+  void _showPhotoPreview(BuildContext context, String imageUrl, String title) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 4.0,
+              child: Center(
+                child: Image.network(
+                  imageUrl,
+                  fit: BoxFit.contain,
+                  loadingBuilder: (context, child, progress) {
+                    if (progress == null) return child;
+                    return const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: CircularProgressIndicator(color: Colors.white),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) => const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.white70,
+                          size: 48,
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Foto gagal dimuat',
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              left: 12,
+              right: 48,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: IconButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
@@ -257,6 +335,8 @@ class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
                       ...journals.map((item) {
                         final color = _statusColor(item.status);
                         final bg = _statusBg(item.status);
+                        final resolvedPhotoUrl =
+                            state.apiService.resolveMediaUrl(item.photoUrl);
                         return Padding(
                           padding: const EdgeInsets.only(bottom: AppSpacing.md),
                           child: SoftCard(
@@ -272,22 +352,53 @@ class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
                                       item.dateFormatted,
                                       style: AppTypography.cardTitle,
                                     ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: bg,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        item.status,
-                                        style: AppTypography.smallHint.copyWith(
-                                          color: color,
-                                          fontWeight: FontWeight.w700,
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (item.workMode != null &&
+                                            item.workMode!.isNotEmpty) ...[
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primaryIndigo
+                                                  .withValues(alpha: 0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              item.workMode!,
+                                              style: AppTypography.smallHint
+                                                  .copyWith(
+                                                color: AppColors.primaryIndigo,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                        ],
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: bg,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            item.status,
+                                            style:
+                                                AppTypography.smallHint.copyWith(
+                                              color: color,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -326,6 +437,59 @@ class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
                                   Text(
                                     'Catatan: ${item.notes}',
                                     style: AppTypography.smallHint,
+                                  ),
+                                ],
+                                if (resolvedPhotoUrl != null) ...[
+                                  const SizedBox(height: AppSpacing.sm),
+                                  GestureDetector(
+                                    onTap: () => _showPhotoPreview(
+                                      context,
+                                      resolvedPhotoUrl,
+                                      'Bukti Foto PKL - ${item.dateFormatted}',
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Container(
+                                        width: double.infinity,
+                                        height: 160,
+                                        color: AppColors.background,
+                                        child: Image.network(
+                                          resolvedPhotoUrl,
+                                          fit: BoxFit.cover,
+                                          loadingBuilder: (context, child, progress) {
+                                            if (progress == null) return child;
+                                            return const Center(
+                                              child: SizedBox(
+                                                width: 24,
+                                                height: 24,
+                                                child: CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                          errorBuilder: (context, error, stackTrace) {
+                                            return Center(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(
+                                                    Icons.broken_image_outlined,
+                                                    color: AppColors.textSecondary,
+                                                    size: 28,
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    'Foto bukti tidak dapat dimuat',
+                                                    style: AppTypography.smallHint,
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ],
                                 if (item.canEditNow) ...[

@@ -944,6 +944,7 @@ class AppState extends ChangeNotifier {
   Future<ApiResponse> submitStudentPklJournal({
     required DateTime date,
     required String status,
+    String? workMode,
     String? workplaceName,
     required String activityDescription,
     String? notes,
@@ -954,6 +955,7 @@ class AppState extends ChangeNotifier {
     final res = await _apiService.storeStudentPklJournal(
       date: DateFormat('yyyy-MM-dd').format(date),
       status: status,
+      workMode: workMode,
       workplaceName: workplaceName,
       activityDescription: activityDescription,
       notes: notes,
@@ -974,6 +976,7 @@ class AppState extends ChangeNotifier {
   Future<ApiResponse> updateStudentPklJournal({
     required String id,
     required String status,
+    String? workMode,
     String? workplaceName,
     required String activityDescription,
     String? notes,
@@ -984,6 +987,7 @@ class AppState extends ChangeNotifier {
     final res = await _apiService.updateStudentPklJournal(
       id: id,
       status: status,
+      workMode: workMode,
       workplaceName: workplaceName,
       activityDescription: activityDescription,
       notes: notes,
