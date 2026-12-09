@@ -710,15 +710,18 @@ class AppState extends ChangeNotifier {
   }
 
   void _handleUnauthorizedSession() {
-    _clearSessionData();
+    _clearSessionData(
+      authNotice:
+          'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan login kembali.',
+    );
   }
 
-  Future<void> _clearSessionData() async {
+  Future<void> _clearSessionData({String? authNotice}) async {
     await _tokenStorage.deleteToken();
     _apiService.setAuthToken(null);
     _currentUser = null;
     _authStatus = AuthStatus.unauthenticated;
-    _authErrorMessage = null;
+    _authErrorMessage = authNotice;
 
     _studentSummary = const StudentAttendanceSummary();
     _homeroomSummary = const HomeroomAttendanceSummary();
