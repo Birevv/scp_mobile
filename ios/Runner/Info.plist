@@ -47,5 +47,7 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Aplikasi memerlukan akses kamera untuk mengambil foto bukti surat sakit/izin dan dokumentasi jurnal mengajar secara realtime.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Aplikasi memerlukan akses lokasi GPS untuk mencatat keterangan lokasi pada watermark foto bukti kegiatan jurnal secara realtime.</string>
 </dict>
 </plist>

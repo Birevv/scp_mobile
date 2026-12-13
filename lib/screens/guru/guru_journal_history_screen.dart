@@ -5,6 +5,7 @@ import '../../constants/app_spacing.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/headers/header_with_gradient.dart';
+import '../../widgets/cards/on_demand_photo_card.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/cards/data_state_view.dart';
 
@@ -442,20 +443,11 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
                               ),
                               if (j.photoUrl != null && j.photoUrl!.isNotEmpty) ...[
                                 const SizedBox(height: AppSpacing.sm),
-                                Row(
-                                  children: [
-                                    const Icon(Icons.photo_camera, size: 14, color: AppColors.teamTeal),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        'Foto dokumentasi terlampir',
-                                        style: AppTypography.microBadge.copyWith(
-                                          color: AppColors.teamTeal,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
+                                OnDemandPhotoCard(
+                                  apiService: widget.state.apiService,
+                                  rawPhotoUrl: j.photoUrl!,
+                                  title: 'Foto Dokumentasi KBM',
+                                  compact: true,
                                 ),
                               ],
                               if (widget.onEditJournal != null) ...[

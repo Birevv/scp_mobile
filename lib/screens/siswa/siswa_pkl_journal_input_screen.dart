@@ -6,10 +6,14 @@ import '../../constants/app_colors.dart';
 import '../../constants/app_spacing.dart';
 import '../../constants/app_typography.dart';
 import '../../models/models.dart';
+import '../../services/location_service.dart';
+import '../../services/photo_watermark_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/buttons/primary_button.dart';
+import '../../widgets/cards/on_demand_photo_card.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/headers/header_with_gradient.dart';
+import '../../widgets/inputs/gps_status_banner.dart';
 
 class SiswaPklJournalInputScreen extends StatefulWidget {
   final AppState state;
@@ -44,7 +48,14 @@ class _SiswaPklJournalInputScreenState
   String _selectedWorkMode = 'WFO';
   XFile? _pickedPhoto;
   Uint8List? _photoBytes;
+  String? _watermarkedFileName;
+  String? _capturedTimestamp;
+  String? _capturedLocationSummary;
+  bool _isProcessingPhoto = false;
   bool _isSubmitting = false;
+
+  GpsLocationData _location = const GpsLocationData();
+  Future<GpsLocationData>? _locationFuture;
 
   bool get _isEditMode => widget.editingJournal != null;
 
@@ -64,6 +75,38 @@ class _SiswaPklJournalInputScreenState
       _workplaceController.text =
           widget.state.pklStatus.lastWorkplaceName ?? '';
     }
+    _refreshLocation();
+  }
+
+  Future<GpsLocationData> _refreshLocation({bool force = false}) {
+    if (!force && _locationFuture != null) {
+      return _locationFuture!;
+    }
+    if (mounted) {
+      setState(() {
+        _location = _location.copyWith(
+          status: GpsFetchStatus.loading,
+          clearAddress: force,
+          clearError: true,
+        );
+      });
+    }
+    final future = LocationService.fetchCurrentLocation(
+      apiService: widget.state.apiService,
+      onProgress: (progress) {
+        if (mounted) {
+          setState(() => _location = progress);
+        }
+      },
+    ).then((result) {
+      _locationFuture = null;
+      if (mounted) {
+        setState(() => _location = result);
+      }
+      return result;
+    });
+    _locationFuture = future;
+    return future;
   }
 
   @override
@@ -101,18 +144,72 @@ class _SiswaPklJournalInputScreenState
       final picker = ImagePicker();
       final photo = await picker.pickImage(
         source: ImageSource.camera,
-        imageQuality: 75,
+        imageQuality: 90,
         maxWidth: 1600,
       );
       if (photo == null) return;
-      final bytes = await photo.readAsBytes();
+      final rawBytes = await photo.readAsBytes();
+      if (!mounted) return;
+
+      setState(() => _isProcessingPhoto = true);
+
+      var currentLocation = _location;
+      if (!currentLocation.hasCoordinates &&
+          currentLocation.status != GpsFetchStatus.denied &&
+          currentLocation.status != GpsFetchStatus.deniedForever &&
+          currentLocation.status != GpsFetchStatus.serviceDisabled) {
+        try {
+          currentLocation = await _refreshLocation().timeout(
+            const Duration(milliseconds: 2500),
+            onTimeout: () => _location,
+          );
+        } catch (_) {
+          currentLocation = _location;
+        }
+      } else if (_locationFuture != null &&
+          (currentLocation.address == null ||
+              currentLocation.address!.isEmpty)) {
+        try {
+          currentLocation = await _locationFuture!.timeout(
+            const Duration(milliseconds: 2000),
+            onTimeout: () => _location,
+          );
+        } catch (_) {
+          currentLocation = _location;
+        }
+      }
+
+      Uint8List finalBytes = rawBytes;
+      String finalName = photo.name;
+      String? timestampLabel;
+      String? locationSummary;
+
+      try {
+        final watermarked = await PhotoWatermarkService.applyWatermark(
+          sourceBytes: rawBytes,
+          location: currentLocation,
+          filePrefix: 'pkl_realtime',
+        );
+        finalBytes = watermarked.bytes;
+        finalName = watermarked.fileName;
+        timestampLabel = watermarked.timestampLabel;
+        locationSummary = watermarked.locationSummary;
+      } catch (_) {
+        // Fallback aman: gunakan foto asli bila proses watermark gagal
+      }
+
       if (!mounted) return;
       setState(() {
         _pickedPhoto = photo;
-        _photoBytes = bytes;
+        _photoBytes = finalBytes;
+        _watermarkedFileName = finalName;
+        _capturedTimestamp = timestampLabel;
+        _capturedLocationSummary = locationSummary;
+        _isProcessingPhoto = false;
       });
     } catch (e) {
       if (!mounted) return;
+      setState(() => _isProcessingPhoto = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Gagal membuka kamera: $e'),
@@ -145,9 +242,9 @@ class _SiswaPklJournalInputScreenState
             workplaceName: _workplaceController.text.trim(),
             activityDescription: _activityController.text.trim(),
             notes: _notesController.text.trim(),
-            photoFilePath: _pickedPhoto?.path,
+            photoFilePath: _photoBytes != null ? null : _pickedPhoto?.path,
             photoBytes: _photoBytes,
-            photoFileName: _pickedPhoto?.name,
+            photoFileName: _watermarkedFileName ?? _pickedPhoto?.name,
           )
         : await widget.state.submitStudentPklJournal(
             date: _selectedDate,
@@ -156,9 +253,9 @@ class _SiswaPklJournalInputScreenState
             workplaceName: _workplaceController.text.trim(),
             activityDescription: _activityController.text.trim(),
             notes: _notesController.text.trim(),
-            photoFilePath: _pickedPhoto?.path,
+            photoFilePath: _photoBytes != null ? null : _pickedPhoto?.path,
             photoBytes: _photoBytes,
-            photoFileName: _pickedPhoto?.name,
+            photoFileName: _watermarkedFileName ?? _pickedPhoto?.name,
           );
 
     if (!mounted) return;
@@ -405,50 +502,86 @@ class _SiswaPklJournalInputScreenState
                             style: AppTypography.cardTitle,
                           ),
                           const SizedBox(height: AppSpacing.xs),
-                          if (_photoBytes != null) ...[
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.memory(
-                                _photoBytes!,
-                                height: 180,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
+                          GpsStatusBanner(
+                            location: _location,
+                            onRefresh: () => _refreshLocation(force: true),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          if (_isProcessingPhoto) ...[
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 24,
+                                horizontal: 16,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Column(
+                                children: [
+                                  const SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    'Menerapkan watermark waktu & lokasi GPS...',
+                                    style: AppTypography.smallHint.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(height: AppSpacing.sm),
-                          ] else if (_isEditMode &&
-                              widget.state.apiService.resolveMediaUrl(
-                                    widget.editingJournal?.photoUrl,
-                                  ) !=
-                                  null) ...[
+                          ] else if (_photoBytes != null) ...[
                             ClipRRect(
                               borderRadius: BorderRadius.circular(12),
                               child: Container(
-                                height: 180,
+                                height: 200,
                                 width: double.infinity,
-                                color: AppColors.background,
-                                child: Image.network(
-                                  widget.state.apiService.resolveMediaUrl(
-                                    widget.editingJournal?.photoUrl,
-                                  )!,
-                                  fit: BoxFit.cover,
-                                  loadingBuilder: (context, child, progress) {
-                                    if (progress == null) return child;
-                                    return const Center(
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    );
-                                  },
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      Center(
-                                    child: Text(
-                                      'Foto tersimpan tidak dapat dimuat',
-                                      style: AppTypography.smallHint,
-                                    ),
-                                  ),
+                                color: const Color(0xFF020617),
+                                child: Image.memory(
+                                  _photoBytes!,
+                                  fit: BoxFit.contain,
                                 ),
                               ),
+                            ),
+                            if (_capturedTimestamp != null ||
+                                _capturedLocationSummary != null) ...[
+                              const SizedBox(height: 6),
+                              if (_capturedTimestamp != null)
+                                Text(
+                                  _capturedTimestamp!,
+                                  style: AppTypography.smallHint.copyWith(
+                                    fontFamily: 'monospace',
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              if (_capturedLocationSummary != null)
+                                Text(
+                                  _capturedLocationSummary!,
+                                  style: AppTypography.smallHint.copyWith(
+                                    fontFamily: 'monospace',
+                                    fontSize: 11,
+                                  ),
+                                ),
+                            ],
+                            const SizedBox(height: AppSpacing.sm),
+                          ] else if (_isEditMode &&
+                              widget.editingJournal?.photoUrl != null &&
+                              widget.editingJournal!.photoUrl!.isNotEmpty) ...[
+                            OnDemandPhotoCard(
+                              apiService: widget.state.apiService,
+                              rawPhotoUrl: widget.editingJournal!.photoUrl!,
+                              title: 'Foto Tersimpan Sebelumnya',
+                              compact: true,
                             ),
                             const SizedBox(height: AppSpacing.sm),
                           ],
@@ -456,7 +589,8 @@ class _SiswaPklJournalInputScreenState
                             width: double.infinity,
                             height: 44,
                             child: OutlinedButton.icon(
-                              onPressed: _capturePhoto,
+                              onPressed:
+                                  _isProcessingPhoto ? null : _capturePhoto,
                               icon: const Icon(Icons.camera_alt_rounded),
                               label: Text(
                                 _photoBytes != null

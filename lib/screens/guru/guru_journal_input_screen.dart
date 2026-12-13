@@ -1,15 +1,20 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_typography.dart';
 import '../../constants/app_spacing.dart';
 import '../../models/models.dart';
+import '../../services/location_service.dart';
+import '../../services/photo_watermark_service.dart';
 import '../../state/app_state.dart';
 import '../../widgets/headers/header_with_gradient.dart';
+import '../../widgets/cards/on_demand_photo_card.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/cards/data_state_view.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/attendance/attendance_status_toggle.dart';
+import '../../widgets/inputs/gps_status_banner.dart';
 
 class GuruJournalInputScreen extends StatefulWidget {
   final AppState state;
@@ -35,8 +40,15 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
   final _notesController = TextEditingController();
 
   XFile? _pickedPhoto;
+  Uint8List? _photoBytes;
   String? _activityPhotoName;
+  String? _capturedTimestamp;
+  String? _capturedLocationSummary;
+  bool _isProcessingPhoto = false;
   bool _isSubmitting = false;
+
+  GpsLocationData _location = const GpsLocationData();
+  Future<GpsLocationData>? _locationFuture;
 
   TeachingJournal? _activeJournal;
   List<StudentAttendance> _roster = [];
@@ -61,6 +73,38 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
     } else {
       _loadInitialRoster();
     }
+    _refreshLocation();
+  }
+
+  Future<GpsLocationData> _refreshLocation({bool force = false}) {
+    if (!force && _locationFuture != null) {
+      return _locationFuture!;
+    }
+    if (mounted) {
+      setState(() {
+        _location = _location.copyWith(
+          status: GpsFetchStatus.loading,
+          clearAddress: force,
+          clearError: true,
+        );
+      });
+    }
+    final future = LocationService.fetchCurrentLocation(
+      apiService: widget.state.apiService,
+      onProgress: (progress) {
+        if (mounted) {
+          setState(() => _location = progress);
+        }
+      },
+    ).then((result) {
+      _locationFuture = null;
+      if (mounted) {
+        setState(() => _location = result);
+      }
+      return result;
+    });
+    _locationFuture = future;
+    return future;
   }
 
   Future<void> _loadJournalDetailForEdit() async {
@@ -247,25 +291,78 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
         source: ImageSource.camera,
         maxWidth: 1600,
         maxHeight: 1600,
-        imageQuality: 85,
+        imageQuality: 90,
       );
-      if (picked != null) {
-        setState(() {
-          _pickedPhoto = picked;
-          _activityPhotoName = picked.name;
-        });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Foto kegiatan kelas berhasil diambil: ${picked.name}'),
-              backgroundColor: AppColors.secondaryTeal,
-              duration: const Duration(seconds: 2),
-            ),
+      if (picked == null) return;
+      final rawBytes = await picked.readAsBytes();
+      if (!mounted) return;
+
+      setState(() => _isProcessingPhoto = true);
+
+      var currentLocation = _location;
+      if (!currentLocation.hasCoordinates &&
+          currentLocation.status != GpsFetchStatus.denied &&
+          currentLocation.status != GpsFetchStatus.deniedForever &&
+          currentLocation.status != GpsFetchStatus.serviceDisabled) {
+        try {
+          currentLocation = await _refreshLocation().timeout(
+            const Duration(milliseconds: 2500),
+            onTimeout: () => _location,
           );
+        } catch (_) {
+          currentLocation = _location;
+        }
+      } else if (_locationFuture != null &&
+          (currentLocation.address == null ||
+              currentLocation.address!.isEmpty)) {
+        try {
+          currentLocation = await _locationFuture!.timeout(
+            const Duration(milliseconds: 2000),
+            onTimeout: () => _location,
+          );
+        } catch (_) {
+          currentLocation = _location;
         }
       }
+
+      Uint8List finalBytes = rawBytes;
+      String finalName = picked.name;
+      String? timestampLabel;
+      String? locationSummary;
+
+      try {
+        final watermarked = await PhotoWatermarkService.applyWatermark(
+          sourceBytes: rawBytes,
+          location: currentLocation,
+          filePrefix: 'kbm_realtime',
+        );
+        finalBytes = watermarked.bytes;
+        finalName = watermarked.fileName;
+        timestampLabel = watermarked.timestampLabel;
+        locationSummary = watermarked.locationSummary;
+      } catch (_) {
+        // Fallback aman: gunakan foto asli bila proses watermark gagal
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _pickedPhoto = picked;
+        _photoBytes = finalBytes;
+        _activityPhotoName = finalName;
+        _capturedTimestamp = timestampLabel;
+        _capturedLocationSummary = locationSummary;
+        _isProcessingPhoto = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Foto kegiatan kelas berhasil diambil: $finalName'),
+          backgroundColor: AppColors.secondaryTeal,
+          duration: const Duration(seconds: 2),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
+      setState(() => _isProcessingPhoto = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Gagal mengambil foto dari kamera: $e'),
@@ -289,8 +386,9 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
         topic: _topicController.text.trim(),
         notes: _notesController.text.trim(),
         roster: _roster,
-        photoFilePath: _pickedPhoto?.path,
-        photoFileName: _pickedPhoto?.name,
+        photoFilePath: _photoBytes != null ? null : _pickedPhoto?.path,
+        photoBytes: _photoBytes,
+        photoFileName: _activityPhotoName ?? _pickedPhoto?.name,
       );
 
       if (!mounted) return;
@@ -368,8 +466,9 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
       topic: _topicController.text.trim(),
       notes: _notesController.text.trim(),
       roster: _roster,
-      photoFilePath: _pickedPhoto?.path,
-      photoFileName: _pickedPhoto?.name,
+      photoFilePath: _photoBytes != null ? null : _pickedPhoto?.path,
+      photoBytes: _photoBytes,
+      photoFileName: _activityPhotoName ?? _pickedPhoto?.name,
     );
 
     if (!mounted) return;
@@ -790,7 +889,63 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                       style: AppTypography.caption,
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    if (_activityPhotoName != null) ...[
+                    GpsStatusBanner(
+                      location: _location,
+                      onRefresh: () => _refreshLocation(force: true),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    if (_isProcessingPhoto) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 22,
+                          horizontal: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusMedium,
+                          ),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          children: [
+                            const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Menerapkan watermark waktu & lokasi GPS...',
+                              style: AppTypography.smallHint.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else if (_activityPhotoName != null) ...[
+                      if (_photoBytes != null) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusMedium,
+                          ),
+                          child: Container(
+                            height: 200,
+                            width: double.infinity,
+                            color: const Color(0xFF020617),
+                            child: Image.memory(
+                              _photoBytes!,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                      ],
                       Container(
                         padding: const EdgeInsets.all(AppSpacing.md),
                         decoration: BoxDecoration(
@@ -815,7 +970,7 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    _activityPhotoName!,
+                                    _capturedTimestamp ?? _activityPhotoName!,
                                     style: AppTypography.smallHint.copyWith(
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF065F46),
@@ -825,12 +980,15 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    _isEditMode
-                                        ? 'Foto baru siap menggantikan foto sebelumnya'
-                                        : 'Foto kamera realtime kegiatan terlampir',
+                                    _capturedLocationSummary ??
+                                        (_isEditMode
+                                            ? 'Foto baru siap menggantikan foto sebelumnya'
+                                            : 'Foto kamera realtime kegiatan terlampir'),
                                     style: AppTypography.microBadge.copyWith(
                                       color: AppColors.textSecondary,
                                     ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
                               ),
@@ -841,9 +999,13 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                                 size: 18,
                                 color: AppColors.statusAlpa,
                               ),
+                              tooltip: 'Hapus foto sementara',
                               onPressed: () => setState(() {
                                 _pickedPhoto = null;
+                                _photoBytes = null;
                                 _activityPhotoName = null;
+                                _capturedTimestamp = null;
+                                _capturedLocationSummary = null;
                               }),
                             ),
                           ],
@@ -853,46 +1015,11 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                         journal != null &&
                         journal.photoUrl != null &&
                         journal.photoUrl!.isNotEmpty) ...[
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: AppColors.lightIndigoBg,
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusMedium,
-                          ),
-                          border: Border.all(color: AppColors.lightIndigoBorder),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.check_circle_outline_rounded,
-                              color: AppColors.primaryIndigo,
-                              size: 24,
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Foto dokumentasi tersimpan',
-                                    style: AppTypography.smallHint.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.brandNavy,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Tetap digunakan kecuali Anda mengambil foto baru.',
-                                    style: AppTypography.microBadge.copyWith(
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                      OnDemandPhotoCard(
+                        apiService: widget.state.apiService,
+                        rawPhotoUrl: journal.photoUrl!,
+                        title: 'Foto dokumentasi tersimpan',
+                        compact: true,
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       SizedBox(
@@ -923,19 +1050,21 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          onPressed: () => _pickPhoto(ImageSource.camera),
+                          onPressed: _isProcessingPhoto
+                              ? null
+                              : () => _pickPhoto(ImageSource.camera),
                         ),
                       ),
                     ] else ...[
                       SizedBox(
                         width: double.infinity,
+                        height: 44,
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(
                               color: AppColors.primaryIndigo,
                               width: 1.5,
                             ),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(
                                 AppSpacing.radiusMedium,
@@ -955,7 +1084,9 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          onPressed: () => _pickPhoto(ImageSource.camera),
+                          onPressed: _isProcessingPhoto
+                              ? null
+                              : () => _pickPhoto(ImageSource.camera),
                         ),
                       ),
                     ],

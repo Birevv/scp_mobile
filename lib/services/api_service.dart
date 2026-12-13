@@ -697,4 +697,55 @@ class ApiService {
         'rejection_note': ?rejectionNote,
         'notes': ?rejectionNote,
       });
+
+  // ===========================================================================
+  // GEOLOCATION & MEDIA HELPERS
+  // ===========================================================================
+
+  /// Mengonversi koordinat GPS ke keterangan alamat Indonesia melalui server SCP (ter-cache 30 menit).
+  Future<String?> reverseGeocode({
+    required double latitude,
+    required double longitude,
+    double? accuracy,
+  }) async {
+    try {
+      final query = <String, String>{
+        'lat': latitude.toStringAsFixed(6),
+        'lng': longitude.toStringAsFixed(6),
+        if (accuracy != null && accuracy.isFinite)
+          'accuracy': accuracy.toStringAsFixed(1),
+      };
+      final response = await _client
+          .get(_uri('/reverse-geocode', query), headers: _headers())
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        final addr = decoded['address']?.toString().trim();
+        if (addr != null && addr.isNotEmpty) return addr;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Mengunduh bytes gambar secara on-demand saat pengguna menekan tombol Download/Tampilkan Foto.
+  Future<Uint8List?> downloadMediaBytes(String rawUrl) async {
+    final resolved = resolveMediaUrl(rawUrl);
+    if (resolved == null) return null;
+    try {
+      final response = await _client
+          .get(Uri.parse(resolved), headers: {'Accept': 'image/*,*/*'})
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          response.bodyBytes.isNotEmpty) {
+        return response.bodyBytes;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
 }
