@@ -108,6 +108,7 @@ class _GuruMyScheduleScreenState extends State<GuruMyScheduleScreen> {
             badgeText: currentCycle.label,
             leading: widget.onBack != null
                 ? IconButton(
+                    tooltip: 'Kembali',
                     icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                     onPressed: widget.onBack,
                   )
@@ -126,7 +127,7 @@ class _GuruMyScheduleScreenState extends State<GuruMyScheduleScreen> {
                   children: [
                   // Schedule Locked Info Banner (if locked)
                   if (widget.state.isScheduleLocked) ...[
-                    AlertCard(
+                    const AlertCard(
                       type: AlertType.warning,
                       title: 'Pengaturan Jadwal Terkunci',
                       message:

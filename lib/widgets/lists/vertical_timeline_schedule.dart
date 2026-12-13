@@ -48,7 +48,7 @@ class VerticalTimelineSchedule extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 color: AppColors.brandAccent,
                 shape: BoxShape.circle,
               ),

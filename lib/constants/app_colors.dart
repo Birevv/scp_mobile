@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// AppColors - Palet Warna Resmi SCP Mobile (SMK Negeri 1 Bantul)
-/// Berdasarkan Design System Board Resmi:
-/// 1. Primary: #2563EB (Vibrant Royal Blue) - Tombol utama, FAB, aksi aktif, progress
-/// 2. Navy: #1E3A8A (Deep Institutional Navy) - Header, judul institusional, branding
-/// 3. Accent: #DBEAFE (Soft Pastel Blue Tint) - Chip aktif, background container, hover/tint
-/// 4. Success: #22C55E (Emerald Green) - Hadir, Disetujui (Approved), Sukses
-/// 5. Warning: #F59E0B (Amber) - Sakit, Izin, Pending, Peringatan batas waktu
-/// 6. Error: #EF4444 (Rose Red) - Alpa, Ditolak (Rejected), Bentrok Jadwal, Alert
+/// Official color palette for SCP Mobile (SMK Negeri 1 Bantul).
+///
+/// Palette tokens follow the institutional design system:
+/// primary (`#2563EB`), navy (`#1E3A8A`), accent tint (`#DBEAFE`),
+/// success (`#22C55E`), warning (`#F59E0B`), and error (`#EF4444`).
 class AppColors {
-  // === 6 PALET WARNA RESMI (OFFICIAL DESIGN SYSTEM) ===
+  // Core brand and semantic palette tokens.
   static const Color brandPrimary = Color(0xFF2563EB); // #2563EB
   static const Color brandNavy = Color(0xFF1E3A8A);    // #1E3A8A
   static const Color brandAccent = Color(0xFFDBEAFE);  // #DBEAFE
@@ -38,10 +35,10 @@ class AppColors {
   static const Color borderSubtle = Color(0xFFF1F5F9);      // Muted inner divider
   static const Color borderFocus = Color(0xFF2563EB);       // Focused border: #2563EB
 
-  // Text Roles (Three crisp levels)
-  static const Color textPrimary = Color(0xFF0F172A);       // Slate 900
-  static const Color textSecondary = Color(0xFF475569);     // Slate 600
-  static const Color textTertiary = Color(0xFF94A3B8);      // Slate 400
+  // Text roles calibrated for WCAG AA contrast on white and slate backgrounds.
+  static const Color textPrimary = Color(0xFF0F172A);       // Slate 900 (17.85:1 on white)
+  static const Color textSecondary = Color(0xFF475569);     // Slate 600 (7.58:1 on white)
+  static const Color textTertiary = Color(0xFF64748B);      // Slate 500 (4.76:1 on white, 4.55:1 on #F8FAFC)
 
   // Semantic Attendance Status Colors (Carry true meaning only)
   static const Color statusHadir = Color(0xFF22C55E);       // Hadir: #22C55E

@@ -12,7 +12,7 @@ import '../../widgets/menu_grid.dart';
 
 class GuruDashboardScreen extends StatelessWidget {
   final AppState state;
-  final Function(String routeName) onNavigate;
+  final ValueChanged<String> onNavigate;
 
   const GuruDashboardScreen({
     super.key,

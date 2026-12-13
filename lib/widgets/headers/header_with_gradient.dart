@@ -38,7 +38,7 @@ class HeaderWithGradient extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topPad = MediaQuery.of(context).padding.top;
+    final topPad = MediaQuery.paddingOf(context).top;
     final bool usePersonalLayout = isDashboard || greeting != null;
 
     return Container(

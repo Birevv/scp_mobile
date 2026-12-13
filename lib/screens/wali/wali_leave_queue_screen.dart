@@ -13,7 +13,7 @@ import '../../widgets/cards/soft_card.dart';
 class WaliLeaveQueueScreen extends StatefulWidget {
   final AppState state;
   final VoidCallback? onBack;
-  final Function(LeaveRequest req) onSelectDetail;
+  final ValueChanged<LeaveRequest> onSelectDetail;
 
   const WaliLeaveQueueScreen({
     super.key,
@@ -64,6 +64,7 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
             userSubtitle: 'Wali Kelas XII RPL 1 • Antrean Surat',
             leading: widget.onBack != null
                 ? IconButton(
+                    tooltip: 'Kembali',
                     icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                     onPressed: widget.onBack,
                   )

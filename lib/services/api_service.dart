@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:path/path.dart' as p;
 
 class ApiResponse {
   final bool success;
@@ -22,8 +23,9 @@ class ApiResponse {
   bool get isUnauthorized => statusCode == 401;
 }
 
-/// ApiService - HTTP Client terintegrasi penuh dengan Laravel Sanctum REST API (`/api/*`)
-/// Sesuai dengan kontrak `SCP_SMK/routes/api.php` dan `ApiResponser` Trait.
+/// HTTP client integrated with the Laravel Sanctum REST API (`/api/*`).
+///
+/// Matches the contracts defined in `SCP_SMK/routes/api.php` and `ApiResponser`.
 class ApiService {
   String _baseUrl;
   String? _authToken;
@@ -44,8 +46,12 @@ class ApiService {
   String? get authToken => _authToken;
   bool get hasToken => _authToken != null && _authToken!.isNotEmpty;
 
-  /// Menormalisasi URL foto/media dari API agar cocok dengan origin server aktif
-  /// (mencegah kegagalan load di Android saat URL mengandung localhost/127.0.0.1 atau path relatif).
+  /// Closes the underlying HTTP client and releases network resources.
+  void close() => _client.close();
+
+  /// Normalizes API media URLs against the active backend origin.
+  ///
+  /// Rewrites localhost and relative storage paths so images load on devices.
   String? resolveMediaUrl(String? rawUrl) {
     if (rawUrl == null) return null;
     final trimmed = rawUrl.trim().replaceAll('\\', '/');
@@ -96,7 +102,7 @@ class ApiService {
       'Accept': 'application/json',
     };
     if (isJson) {
-      headers['Content-Type'] = 'application/json';
+      headers['Content-Type'] = 'application/json; charset=UTF-8';
     }
     if (_authToken != null && _authToken!.isNotEmpty) {
       headers['Authorization'] = 'Bearer $_authToken';
@@ -263,18 +269,18 @@ class ApiService {
   }
 
   MediaType _resolveMediaType(String? name, String? path) {
-    final lower = (name ?? path ?? '').toLowerCase();
-    if (lower.endsWith('.png')) return MediaType('image', 'png');
-    if (lower.endsWith('.pdf')) return MediaType('application', 'pdf');
-    if (lower.endsWith('.webp')) return MediaType('image', 'webp');
-    return MediaType('image', 'jpeg');
+    final target = name ?? path ?? '';
+    return switch (p.extension(target).toLowerCase()) {
+      '.png' => MediaType('image', 'png'),
+      '.pdf' => MediaType('application', 'pdf'),
+      '.webp' => MediaType('image', 'webp'),
+      _ => MediaType('image', 'jpeg'),
+    };
   }
 
-  // ===========================================================================
-  // AUTH & PROFILE ENDPOINTS (`routes/api.php`)
-  // ===========================================================================
+  // Auth and profile endpoints.
 
-  /// POST `/api/login`
+  /// Authenticates a user via `POST /api/login`.
   Future<ApiResponse> login({
     required String loginIdentifier,
     required String password,
@@ -298,17 +304,17 @@ class ApiService {
     return res;
   }
 
-  /// POST `/api/logout`
+  /// Revokes the active session token via `POST /api/logout`.
   Future<ApiResponse> logout() async {
     final res = await post('/logout', {});
     setAuthToken(null);
     return res;
   }
 
-  /// GET `/api/me`
+  /// Fetches the authenticated user profile via `GET /api/me`.
   Future<ApiResponse> fetchMe() => get('/me');
 
-  /// PUT `/api/profile`
+  /// Updates the authenticated user's profile via `PUT /api/profile`.
   Future<ApiResponse> updateProfile({
     required String fullName,
     required String email,
@@ -320,7 +326,7 @@ class ApiService {
         'phone': phone,
       });
 
-  /// PUT `/api/profile/password`
+  /// Updates the authenticated user's password via `PUT /api/profile/password`.
   Future<ApiResponse> changePassword({
     required String currentPassword,
     required String newPassword,
@@ -332,11 +338,11 @@ class ApiService {
         'new_password_confirmation': newPasswordConfirmation,
       });
 
-  /// POST `/api/forgot-password/send-otp`
+  /// Sends a password reset OTP email via `POST /api/forgot-password/send-otp`.
   Future<ApiResponse> sendForgotPasswordOtp({required String email}) =>
       post('/forgot-password/send-otp', {'email': email});
 
-  /// POST `/api/forgot-password/reset`
+  /// Resets the user's password with an OTP via `POST /api/forgot-password/reset`.
   Future<ApiResponse> resetPasswordWithOtp({
     required String email,
     required String otp,
@@ -350,9 +356,7 @@ class ApiService {
         'password_confirmation': passwordConfirmation,
       });
 
-  // ===========================================================================
-  // REFERENCE ENDPOINTS (`/api/references/*`)
-  // ===========================================================================
+  // Reference endpoints.
 
   Future<ApiResponse> fetchClassrooms() => get('/references/classrooms');
   Future<ApiResponse> fetchRooms() => get('/references/rooms');
@@ -369,9 +373,7 @@ class ApiService {
     return get('/references/calendar-events', query: q);
   }
 
-  // ===========================================================================
-  // STUDENT ENDPOINTS (`/api/student/*`)
-  // ===========================================================================
+  // Student endpoints.
 
   Future<ApiResponse> fetchStudentDashboard() => get('/student/dashboard');
   Future<ApiResponse> fetchStudentSchedules({
@@ -519,9 +521,7 @@ class ApiService {
     return put('/student/pkl-journals/$id', fields);
   }
 
-  // ===========================================================================
-  // TEACHER ENDPOINTS (`/api/teacher/*`)
-  // ===========================================================================
+  // Teacher endpoints.
 
   Future<ApiResponse> fetchTeacherDashboard() => get('/teacher/dashboard');
 
@@ -655,14 +655,12 @@ class ApiService {
     });
   }
 
-  // ===========================================================================
-  // HOMEROOM & BK ENDPOINTS (`/api/homeroom/*`)
-  // ===========================================================================
+  // Homeroom and counseling teacher endpoints.
 
   Future<ApiResponse> fetchHomeroomClassrooms() =>
       get('/homeroom/classrooms');
 
-  Future<ApiResponse> fetchHomeroomDashboard({dynamic classroomId}) {
+  Future<ApiResponse> fetchHomeroomDashboard({Object? classroomId}) {
     final q = <String, String>{};
     if (classroomId != null && classroomId != 'all') {
       q['classroom_id'] = classroomId.toString();
@@ -670,7 +668,7 @@ class ApiService {
     return get('/homeroom/dashboard', query: q.isNotEmpty ? q : null);
   }
 
-  Future<ApiResponse> fetchHomeroomStudents({dynamic classroomId}) {
+  Future<ApiResponse> fetchHomeroomStudents({Object? classroomId}) {
     final q = <String, String>{};
     if (classroomId != null && classroomId != 'all') {
       q['classroom_id'] = classroomId.toString();
@@ -698,11 +696,9 @@ class ApiService {
         'notes': ?rejectionNote,
       });
 
-  // ===========================================================================
-  // GEOLOCATION & MEDIA HELPERS
-  // ===========================================================================
+  // Geolocation and media helpers.
 
-  /// Mengonversi koordinat GPS ke keterangan alamat Indonesia melalui server SCP (ter-cache 30 menit).
+  /// Resolves GPS coordinates to an Indonesian address through the SCP server.
   Future<String?> reverseGeocode({
     required double latitude,
     required double longitude,
@@ -730,7 +726,7 @@ class ApiService {
     }
   }
 
-  /// Mengunduh bytes gambar secara on-demand saat pengguna menekan tombol Download/Tampilkan Foto.
+  /// Downloads raw image bytes on demand when the user requests a photo.
   Future<Uint8List?> downloadMediaBytes(String rawUrl) async {
     final resolved = resolveMediaUrl(rawUrl);
     if (resolved == null) return null;

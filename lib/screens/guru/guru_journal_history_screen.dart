@@ -105,6 +105,7 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
             badgeText: currentCycle.label,
             leading: widget.onBack != null
                 ? IconButton(
+                    tooltip: 'Kembali',
                     icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                     onPressed: widget.onBack,
                   )

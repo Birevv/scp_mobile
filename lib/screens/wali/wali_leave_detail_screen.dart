@@ -61,7 +61,7 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
   }
 
   void _handleApprove() {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Setujui Pengajuan Izin?'),
@@ -92,7 +92,7 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
 
   void _handleReject() {
     _rejectReasonController.clear();
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Tolak Pengajuan Izin'),
@@ -177,7 +177,7 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
   }
 
   void _showDocumentPreview(BuildContext context) {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
         shape: RoundedRectangleBorder(
@@ -203,6 +203,7 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
                     style: AppTypography.cardTitle.copyWith(color: Colors.white),
                   ),
                   IconButton(
+                    tooltip: 'Tutup',
                     icon: const Icon(Icons.close, color: Colors.white, size: 20),
                     onPressed: () => Navigator.pop(ctx),
                   ),
@@ -291,7 +292,7 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
   Widget build(BuildContext context) {
     final req = _currentRequest;
     final durationDays = req.endDate.difference(req.startDate).inDays + 1;
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -303,10 +304,10 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
                 top: 12,
                 bottom: bottomInset > 0 ? bottomInset + 8 : 14,
               ),
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 color: AppColors.white,
-                border: const Border(top: BorderSide(color: AppColors.border)),
-                boxShadow: const [
+                border: Border(top: BorderSide(color: AppColors.border)),
+                boxShadow: [
                   BoxShadow(
                     color: Color(0x0A0F172A),
                     blurRadius: 8,
@@ -365,6 +366,7 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
             userName: 'Tinjau Surat Perizinan',
             userSubtitle: '${req.studentName} • ${req.className}',
             leading: IconButton(
+              tooltip: 'Kembali',
               icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
               onPressed: widget.onBack,
             ),

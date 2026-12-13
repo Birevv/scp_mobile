@@ -83,7 +83,7 @@ class _AttendanceStatusToggleState extends State<AttendanceStatusToggle> {
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: color.withOpacity(0.35),
+                            color: color.withValues(alpha: 0.35),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),

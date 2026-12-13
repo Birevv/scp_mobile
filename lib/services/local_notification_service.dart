@@ -2,17 +2,17 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
-/// LocalNotificationService - Menangani Notifikasi Sistem di Status Bar & Tray HP
+/// Manages local device notifications in the system status bar and tray.
 class LocalNotificationService {
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
       FlutterLocalNotificationsPlugin();
 
   static bool _isInitialized = false;
 
-  /// Callback ketika notifikasi sistem diklik oleh pengguna
+  /// Callback invoked when the user taps a system notification.
   static void Function(String? payload)? onNotificationClick;
 
-  /// Inisialisasi plugin notifikasi lokal untuk Android dan iOS
+  /// Initializes the local notification plugin for Android and iOS.
   static Future<void> initialize({
     void Function(String? payload)? onNotificationClickCallback,
   }) async {
@@ -86,7 +86,7 @@ class LocalNotificationService {
     }
   }
 
-  /// Minta izin notifikasi (wajib untuk Android 13+)
+  /// Requests runtime notification permissions on Android 13+ and iOS.
   static Future<bool> requestPermissions() async {
     if (kIsWeb) return false;
 
@@ -114,7 +114,7 @@ class LocalNotificationService {
     return false;
   }
 
-  /// Menampilkan notifikasi ke HP (Status Bar / System Tray)
+  /// Displays a notification in the device status bar and system tray.
   static Future<void> showNotification({
     int id = 0,
     required String title,
@@ -170,7 +170,7 @@ class LocalNotificationService {
     }
   }
 
-  /// Batalkan notifikasi tertentu berdasarkan ID
+  /// Cancels the scheduled or active notification with [id].
   static Future<void> cancel(int id) async {
     try {
       await _notificationsPlugin.cancel(id);
@@ -179,7 +179,7 @@ class LocalNotificationService {
     }
   }
 
-  /// Batalkan semua notifikasi
+  /// Cancels all active and pending local notifications.
   static Future<void> cancelAll() async {
     try {
       await _notificationsPlugin.cancelAll();

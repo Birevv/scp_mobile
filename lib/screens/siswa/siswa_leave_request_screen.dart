@@ -186,7 +186,7 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
 
   void _handleBackWithConfirmation() {
     if (_hasUnsavedData) {
-      showDialog(
+      showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -229,7 +229,7 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
   Widget build(BuildContext context) {
     final user = widget.state.currentUser;
     final durationDays = _endDate.difference(_startDate).inDays + 1;
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return PopScope(
       canPop: !_hasUnsavedData,
@@ -246,6 +246,7 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
               userSubtitle: '${user.name} • ${user.className}',
               badgeText: widget.state.activeCycle.label,
               leading: IconButton(
+                tooltip: 'Kembali',
                 icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                 onPressed: _handleBackWithConfirmation,
               ),
@@ -537,6 +538,7 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
                               ),
                             ),
                             IconButton(
+                              tooltip: 'Hapus lampiran',
                               icon: const Icon(
                                 Icons.close_rounded,
                                 size: 18,
@@ -600,10 +602,10 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
               right: AppSpacing.lg,
               bottom: bottomInset > 0 ? bottomInset + 8 : 14,
             ),
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               color: AppColors.white,
-              border: const Border(top: BorderSide(color: AppColors.border)),
-              boxShadow: const [
+              border: Border(top: BorderSide(color: AppColors.border)),
+              boxShadow: [
                 BoxShadow(
                   color: Color(0x0A0F172A),
                   blurRadius: 8,

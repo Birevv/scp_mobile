@@ -135,6 +135,7 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
             userSubtitle: 'Agenda Pembelajaran & Hari Libur Sekolah',
             leading: widget.onBack != null
                 ? IconButton(
+                    tooltip: 'Kembali',
                     icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                     onPressed: widget.onBack,
                   )
@@ -361,7 +362,7 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(AppSpacing.radiusSmall),
-        border: Border.all(color: color.withOpacity(0.25), width: 1),
+        border: Border.all(color: color.withValues(alpha: 0.25), width: 1),
       ),
       child: Column(
         children: [
@@ -379,7 +380,7 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
             label,
             style: AppTypography.microBadge.copyWith(
               fontSize: 10,
-              color: color.withOpacity(0.85),
+              color: color.withValues(alpha: 0.85),
             ),
             textAlign: TextAlign.center,
             maxLines: 1,
@@ -568,7 +569,7 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
             decoration: BoxDecoration(
               color: bgColor,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: color.withOpacity(0.3), width: 1),
+              border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
             ),
             child: Icon(
               event.isHoliday
@@ -612,7 +613,7 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(Icons.calendar_today_rounded, size: 12, color: AppColors.textTertiary),
+                    const Icon(Icons.calendar_today_rounded, size: 12, color: AppColors.textTertiary),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(

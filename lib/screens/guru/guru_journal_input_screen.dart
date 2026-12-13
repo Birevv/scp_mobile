@@ -151,7 +151,7 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
 
     if (schedules.isEmpty) return;
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
@@ -175,6 +175,7 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                         style: AppTypography.cardTitle.copyWith(fontSize: 16),
                       ),
                       IconButton(
+                        tooltip: 'Tutup',
                         icon: const Icon(Icons.close_rounded, size: 20),
                         onPressed: () => Navigator.pop(ctx),
                       ),
@@ -554,7 +555,7 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
           left: AppSpacing.lg,
           right: AppSpacing.lg,
           top: AppSpacing.md,
-          bottom: MediaQuery.of(context).padding.bottom + AppSpacing.md,
+          bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.md,
         ),
         decoration: BoxDecoration(
           color: AppColors.white,
@@ -597,6 +598,7 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                 ? TeachingSchedule.formatShortIndonesianDate(journal.date)
                 : widget.state.currentDateLabel,
             leading: IconButton(
+              tooltip: 'Kembali',
               icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
               onPressed: widget.onBack,
             ),
@@ -1316,7 +1318,9 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                                   initialStatus: _statusCode(student.status),
                                   onStatusChanged: (newCode) {
                                     setState(() {
-                                      student.status = _parseStatus(newCode);
+                                      _roster[index] = student.copyWith(
+                                        status: _parseStatus(newCode),
+                                      );
                                     });
                                   },
                                 ),

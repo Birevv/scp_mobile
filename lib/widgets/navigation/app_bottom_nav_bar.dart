@@ -33,16 +33,16 @@ class AppBottomNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
 
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final int safeIndex = currentIndex.clamp(0, items.length - 1);
 
     return Container(
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.white,
-        border: const Border(
+        border: Border(
           top: BorderSide(color: AppColors.border, width: 1),
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
             color: Color(0x0A0F172A),
             blurRadius: 8,
@@ -92,84 +92,92 @@ class AppBottomNavBar extends StatelessWidget {
                     final bool isSelected = index == safeIndex;
 
                     return Expanded(
-                      child: InkWell(
-                        onTap: () => onIndexChanged(index),
-                        borderRadius: BorderRadius.circular(12),
-                        splashColor:
-                            AppColors.primaryIndigo.withValues(alpha: 0.08),
-                        highlightColor: Colors.transparent,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Stack(
-                                clipBehavior: Clip.none,
-                                alignment: Alignment.center,
+                      child: Semantics(
+                        button: true,
+                        selected: isSelected,
+                        label: item.label,
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () => onIndexChanged(index),
+                            borderRadius: BorderRadius.circular(12),
+                            splashColor:
+                                AppColors.primaryIndigo.withValues(alpha: 0.08),
+                            highlightColor: Colors.transparent,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 3,
-                                    ),
-                                    child: Icon(
-                                      isSelected
-                                          ? (item.activeIcon ?? item.icon)
-                                          : item.icon,
-                                      size: 23,
+                                  Stack(
+                                    clipBehavior: Clip.none,
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 3,
+                                        ),
+                                        child: Icon(
+                                          isSelected
+                                              ? (item.activeIcon ?? item.icon)
+                                              : item.icon,
+                                          size: 23,
+                                          color: isSelected
+                                              ? AppColors.primaryIndigo
+                                              : AppColors.textSecondary,
+                                        ),
+                                      ),
+                                      if (item.badge != null)
+                                        Positioned(
+                                          top: -2,
+                                          right: -4,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 5,
+                                              vertical: 1,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.errorAlpa,
+                                              borderRadius: BorderRadius.circular(
+                                                AppSpacing.radiusPill,
+                                              ),
+                                              border: Border.all(
+                                                color: Colors.white,
+                                                width: 1.5,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              item.badge!,
+                                              style:
+                                                  AppTypography.microBadge.copyWith(
+                                                color: Colors.white,
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    item.label,
+                                    style: AppTypography.microBadge.copyWith(
                                       color: isSelected
                                           ? AppColors.primaryIndigo
                                           : AppColors.textSecondary,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                      fontSize: 11,
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  if (item.badge != null)
-                                    Positioned(
-                                      top: -2,
-                                      right: -4,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 5,
-                                          vertical: 1,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.errorAlpa,
-                                          borderRadius: BorderRadius.circular(
-                                            AppSpacing.radiusPill,
-                                          ),
-                                          border: Border.all(
-                                            color: Colors.white,
-                                            width: 1.5,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          item.badge!,
-                                          style:
-                                              AppTypography.microBadge.copyWith(
-                                            color: Colors.white,
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
                                 ],
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                item.label,
-                                style: AppTypography.microBadge.copyWith(
-                                  color: isSelected
-                                      ? AppColors.primaryIndigo
-                                      : AppColors.textSecondary,
-                                  fontWeight: isSelected
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
-                                  fontSize: 11,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),

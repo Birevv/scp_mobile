@@ -75,7 +75,10 @@ void main() {
           200,
         );
       }
-      return http.Response(jsonEncode({'success': true, 'data': {}}), 200);
+      return http.Response(
+        jsonEncode(<String, dynamic>{'success': true, 'data': <String, dynamic>{}}),
+        200,
+      );
     });
 
     final state = AppState.forTesting(
@@ -189,7 +192,10 @@ void main() {
         );
       }
 
-      return http.Response(jsonEncode({'success': true, 'data': {}}), 200);
+      return http.Response(
+        jsonEncode(<String, dynamic>{'success': true, 'data': <String, dynamic>{}}),
+        200,
+      );
     });
 
     final state = AppState.forTesting(

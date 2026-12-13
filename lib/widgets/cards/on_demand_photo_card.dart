@@ -125,7 +125,7 @@ class _OnDemandPhotoCardState extends State<OnDemandPhotoCard> {
           children: [
             Row(
               children: [
-                Icon(
+                const Icon(
                   Icons.photo_outlined,
                   size: 18,
                   color: AppColors.brandPrimary,

@@ -6,7 +6,7 @@ class AppSearchBar extends StatefulWidget {
   final String hintText;
   final TextEditingController? controller;
   final VoidCallback? onFilterTap;
-  final Function(String)? onChanged;
+  final ValueChanged<String>? onChanged;
   final VoidCallback? onClear;
 
   const AppSearchBar({
@@ -58,18 +58,22 @@ class _AppSearchBarState extends State<AppSearchBar> {
             ),
             child: TextField(
               controller: _controller,
-              onChanged: widget.onChanged,
+              onChanged: (value) {
+                setState(() {});
+                widget.onChanged?.call(value);
+              },
               decoration: InputDecoration(
                 hintText: widget.hintText,
                 prefixIcon: const Icon(Icons.search, color: AppColors.textTertiary, size: 20),
                 prefixIconConstraints: const BoxConstraints(minWidth: 40),
                 suffixIcon: _controller.text.isNotEmpty
                     ? IconButton(
+                        tooltip: 'Hapus pencarian',
                         icon: const Icon(Icons.clear, size: 16, color: AppColors.textTertiary),
                         onPressed: () {
                           _controller.clear();
-                          if (widget.onChanged != null) widget.onChanged!('');
-                          if (widget.onClear != null) widget.onClear!();
+                          widget.onChanged?.call('');
+                          widget.onClear?.call();
                           setState(() {});
                         },
                       )
@@ -94,6 +98,7 @@ class _AppSearchBarState extends State<AppSearchBar> {
               border: Border.all(color: AppColors.border),
             ),
             child: IconButton(
+              tooltip: 'Filter',
               icon: const Icon(Icons.tune, color: AppColors.textSecondary, size: 20),
               onPressed: widget.onFilterTap,
             ),

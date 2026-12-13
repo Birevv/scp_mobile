@@ -90,6 +90,7 @@ class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
                 userName: 'Jurnal PKL',
                 userSubtitle: pkl.eventTitle ?? 'Praktik Kerja Lapangan',
                 leading: IconButton(
+                  tooltip: 'Kembali',
                   onPressed: widget.onBack,
                   icon: const Icon(
                     Icons.arrow_back_rounded,

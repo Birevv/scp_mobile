@@ -27,12 +27,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final nameCtrl = TextEditingController(text: user.name);
     final emailCtrl = TextEditingController(text: user.email);
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: Container(
           decoration: const BoxDecoration(
             color: AppColors.white,
@@ -103,8 +103,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ? 'Profil berhasil diperbarui!'
                             : res.message),
                         backgroundColor: res.success
-                            ? AppColors.statusHadir
-                            : AppColors.statusAlpa,
+                            ? AppColors.statusApprovedText
+                            : AppColors.statusRejectedText,
                       ),
                     );
                   }
@@ -114,7 +114,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      nameCtrl.dispose();
+      emailCtrl.dispose();
+    });
   }
 
   void _showChangePasswordModal() {
@@ -122,12 +125,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final newPassCtrl = TextEditingController();
     final confirmPassCtrl = TextEditingController();
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: Container(
           decoration: const BoxDecoration(
             color: AppColors.white,
@@ -247,8 +250,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ? 'Password akun berhasil diperbarui!'
                             : res.message),
                         backgroundColor: res.success
-                            ? AppColors.statusHadir
-                            : AppColors.statusAlpa,
+                            ? AppColors.statusApprovedText
+                            : AppColors.statusRejectedText,
                       ),
                     );
                   },
@@ -258,11 +261,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      oldPassCtrl.dispose();
+      newPassCtrl.dispose();
+      confirmPassCtrl.dispose();
+    });
   }
 
   void _handleLogoutDialog() {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -345,7 +352,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     : null,
                                 child: user.avatarUrl.isEmpty
                                     ? Text(
-                                        user.name[0],
+                                        user.name.isNotEmpty
+                                            ? user.name[0]
+                                            : 'U',
                                         style: AppTypography.pageTitle.copyWith(
                                           color: AppColors.primaryIndigo,
                                         ),
@@ -493,7 +502,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.statusRejectedBg,
-                        foregroundColor: AppColors.statusAlpa,
+                        foregroundColor: AppColors.statusRejectedText,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius:
@@ -505,12 +514,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       icon: const Icon(
                         Icons.logout_rounded,
-                        color: AppColors.statusAlpa,
+                        color: AppColors.statusRejectedText,
                       ),
                       label: Text(
                         'Keluar dari Akun (Logout)',
                         style: AppTypography.labelButton.copyWith(
-                          color: AppColors.statusAlpa,
+                          color: AppColors.statusRejectedText,
                         ),
                       ),
                       onPressed: _handleLogoutDialog,

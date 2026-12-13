@@ -14,7 +14,7 @@ import '../../widgets/menu_grid.dart';
 
 class WaliDashboardScreen extends StatelessWidget {
   final AppState state;
-  final Function(String routeName) onNavigate;
+  final ValueChanged<String> onNavigate;
 
   const WaliDashboardScreen({
     super.key,

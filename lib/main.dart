@@ -59,12 +59,22 @@ class ScpApp extends StatefulWidget {
 
 class _ScpAppState extends State<ScpApp> {
   late final AppState _appState;
+  late final bool _ownsAppState;
 
   @override
   void initState() {
     super.initState();
+    _ownsAppState = widget.appState == null;
     _appState = widget.appState ?? AppState();
     _appState.checkInitialAuth();
+  }
+
+  @override
+  void dispose() {
+    if (_ownsAppState) {
+      _appState.dispose();
+    }
+    super.dispose();
   }
 
   @override
@@ -197,146 +207,118 @@ class _ScpMainShellState extends State<ScpMainShell> {
     return _currentRoute != _getDefaultDashboardForRole(role);
   }
 
-  List<AppBottomNavItem> _getNavItemsForRole(UserRole role) {
-    switch (role) {
-      case UserRole.siswa:
-        return const [
-          AppBottomNavItem(
-            icon: Icons.home_outlined,
-            activeIcon: Icons.home,
-            label: 'Beranda',
-          ),
-          AppBottomNavItem(
-            icon: Icons.calendar_today_outlined,
-            activeIcon: Icons.calendar_today,
-            label: 'Jadwal',
-          ),
-          AppBottomNavItem(
-            icon: Icons.assignment_outlined,
-            activeIcon: Icons.assignment,
-            label: 'Perizinan',
-          ),
-          AppBottomNavItem(
-            icon: Icons.bar_chart_outlined,
-            activeIcon: Icons.bar_chart,
-            label: 'Riwayat',
-          ),
-          AppBottomNavItem(
-            icon: Icons.person_outline,
-            activeIcon: Icons.person,
-            label: 'Profil',
-          ),
-        ];
-      case UserRole.guru:
-        return const [
-          AppBottomNavItem(
-            icon: Icons.home_outlined,
-            activeIcon: Icons.home,
-            label: 'Beranda',
-          ),
-          AppBottomNavItem(
-            icon: Icons.calendar_month_outlined,
-            activeIcon: Icons.calendar_month,
-            label: 'Jadwal',
-          ),
-          AppBottomNavItem(
-            icon: Icons.history_edu_outlined,
-            activeIcon: Icons.history_edu,
-            label: 'Jurnal',
-          ),
-          AppBottomNavItem(
-            icon: Icons.person_outline,
-            activeIcon: Icons.person,
-            label: 'Profil',
-          ),
-        ];
-      case UserRole.waliKelas:
-      case UserRole.guruBk:
-        return const [
-          AppBottomNavItem(
-            icon: Icons.home_outlined,
-            activeIcon: Icons.home,
-            label: 'Beranda',
-          ),
-          AppBottomNavItem(
-            icon: Icons.fact_check_outlined,
-            activeIcon: Icons.fact_check,
-            label: 'Verifikasi',
-          ),
-          AppBottomNavItem(
-            icon: Icons.people_outline,
-            activeIcon: Icons.people,
-            label: 'Siswa',
-          ),
-          AppBottomNavItem(
-            icon: Icons.person_outline,
-            activeIcon: Icons.person,
-            label: 'Profil',
-          ),
-        ];
-      case UserRole.unsupported:
-        return const [];
-    }
-  }
+  List<AppBottomNavItem> _getNavItemsForRole(UserRole role) => switch (role) {
+        UserRole.siswa => const [
+            AppBottomNavItem(
+              icon: Icons.home_outlined,
+              activeIcon: Icons.home,
+              label: 'Beranda',
+            ),
+            AppBottomNavItem(
+              icon: Icons.calendar_today_outlined,
+              activeIcon: Icons.calendar_today,
+              label: 'Jadwal',
+            ),
+            AppBottomNavItem(
+              icon: Icons.assignment_outlined,
+              activeIcon: Icons.assignment,
+              label: 'Perizinan',
+            ),
+            AppBottomNavItem(
+              icon: Icons.bar_chart_outlined,
+              activeIcon: Icons.bar_chart,
+              label: 'Riwayat',
+            ),
+            AppBottomNavItem(
+              icon: Icons.person_outline,
+              activeIcon: Icons.person,
+              label: 'Profil',
+            ),
+          ],
+        UserRole.guru => const [
+            AppBottomNavItem(
+              icon: Icons.home_outlined,
+              activeIcon: Icons.home,
+              label: 'Beranda',
+            ),
+            AppBottomNavItem(
+              icon: Icons.calendar_month_outlined,
+              activeIcon: Icons.calendar_month,
+              label: 'Jadwal',
+            ),
+            AppBottomNavItem(
+              icon: Icons.history_edu_outlined,
+              activeIcon: Icons.history_edu,
+              label: 'Jurnal',
+            ),
+            AppBottomNavItem(
+              icon: Icons.person_outline,
+              activeIcon: Icons.person,
+              label: 'Profil',
+            ),
+          ],
+        UserRole.waliKelas || UserRole.guruBk => const [
+            AppBottomNavItem(
+              icon: Icons.home_outlined,
+              activeIcon: Icons.home,
+              label: 'Beranda',
+            ),
+            AppBottomNavItem(
+              icon: Icons.fact_check_outlined,
+              activeIcon: Icons.fact_check,
+              label: 'Verifikasi',
+            ),
+            AppBottomNavItem(
+              icon: Icons.people_outline,
+              activeIcon: Icons.people,
+              label: 'Siswa',
+            ),
+            AppBottomNavItem(
+              icon: Icons.person_outline,
+              activeIcon: Icons.person,
+              label: 'Profil',
+            ),
+          ],
+        UserRole.unsupported => const [],
+      };
 
-  int _getCurrentTabIndex(UserRole role) {
-    switch (role) {
-      case UserRole.siswa:
-        if (_currentRoute == 'siswa_dashboard') return 0;
-        if (_currentRoute == 'siswa_schedule') return 1;
-        if (_currentRoute == 'siswa_leave_status') return 2;
-        if (_currentRoute == 'siswa_history') return 3;
-        if (_currentRoute == 'profile') return 4;
-        return -1;
-
-      case UserRole.guru:
-        if (_currentRoute == 'guru_dashboard') return 0;
-        if (_currentRoute == 'guru_my_schedule') return 1;
-        if (_currentRoute == 'guru_journal_history') return 2;
-        if (_currentRoute == 'profile') return 3;
-        return -1;
-
-      case UserRole.waliKelas:
-      case UserRole.guruBk:
-        if (_currentRoute == 'wali_dashboard') return 0;
-        if (_currentRoute == 'wali_leave_queue') return 1;
-        if (_currentRoute == 'wali_students') return 2;
-        if (_currentRoute == 'profile') return 3;
-        return -1;
-
-      case UserRole.unsupported:
-        return -1;
-    }
-  }
+  int _getCurrentTabIndex(UserRole role) => switch ((role, _currentRoute)) {
+        (UserRole.siswa, 'siswa_dashboard') => 0,
+        (UserRole.siswa, 'siswa_schedule') => 1,
+        (UserRole.siswa, 'siswa_leave_status') => 2,
+        (UserRole.siswa, 'siswa_history') => 3,
+        (UserRole.siswa, 'profile') => 4,
+        (UserRole.guru, 'guru_dashboard') => 0,
+        (UserRole.guru, 'guru_my_schedule') => 1,
+        (UserRole.guru, 'guru_journal_history') => 2,
+        (UserRole.guru, 'profile') => 3,
+        (UserRole.waliKelas || UserRole.guruBk, 'wali_dashboard') => 0,
+        (UserRole.waliKelas || UserRole.guruBk, 'wali_leave_queue') => 1,
+        (UserRole.waliKelas || UserRole.guruBk, 'wali_students') => 2,
+        (UserRole.waliKelas || UserRole.guruBk, 'profile') => 3,
+        _ => -1,
+      };
 
   void _onTabSelected(int index, UserRole role) {
     _routeHistory.clear();
-    switch (role) {
-      case UserRole.siswa:
-        if (index == 0) _navigateTo('siswa_dashboard');
-        if (index == 1) _navigateTo('siswa_schedule');
-        if (index == 2) _navigateTo('siswa_leave_status');
-        if (index == 3) _navigateTo('siswa_history');
-        if (index == 4) _navigateTo('profile');
-        break;
-
-      case UserRole.guru:
-        if (index == 0) _navigateTo('guru_dashboard');
-        if (index == 1) _navigateTo('guru_my_schedule');
-        if (index == 2) _navigateTo('guru_journal_history');
-        if (index == 3) _navigateTo('profile');
-        break;
-
-      case UserRole.waliKelas:
-      case UserRole.guruBk:
-        if (index == 0) _navigateTo('wali_dashboard');
-        if (index == 1) _navigateTo('wali_leave_queue');
-        if (index == 2) _navigateTo('wali_students');
-        if (index == 3) _navigateTo('profile');
-        break;
-
-      case UserRole.unsupported:
-        break;
+    final targetRoute = switch ((role, index)) {
+      (UserRole.siswa, 0) => 'siswa_dashboard',
+      (UserRole.siswa, 1) => 'siswa_schedule',
+      (UserRole.siswa, 2) => 'siswa_leave_status',
+      (UserRole.siswa, 3) => 'siswa_history',
+      (UserRole.siswa, 4) => 'profile',
+      (UserRole.guru, 0) => 'guru_dashboard',
+      (UserRole.guru, 1) => 'guru_my_schedule',
+      (UserRole.guru, 2) => 'guru_journal_history',
+      (UserRole.guru, 3) => 'profile',
+      (UserRole.waliKelas || UserRole.guruBk, 0) => 'wali_dashboard',
+      (UserRole.waliKelas || UserRole.guruBk, 1) => 'wali_leave_queue',
+      (UserRole.waliKelas || UserRole.guruBk, 2) => 'wali_students',
+      (UserRole.waliKelas || UserRole.guruBk, 3) => 'profile',
+      _ => null,
+    };
+    if (targetRoute != null) {
+      _navigateTo(targetRoute);
     }
     if (index == 0) {
       _routeHistory.clear();
@@ -587,19 +569,12 @@ class _ScpMainShellState extends State<ScpMainShell> {
     }
   }
 
-  String _getDefaultDashboardForRole(UserRole role) {
-    switch (role) {
-      case UserRole.siswa:
-        return 'siswa_dashboard';
-      case UserRole.guru:
-        return 'guru_dashboard';
-      case UserRole.waliKelas:
-      case UserRole.guruBk:
-        return 'wali_dashboard';
-      case UserRole.unsupported:
-        return 'unsupported';
-    }
-  }
+  String _getDefaultDashboardForRole(UserRole role) => switch (role) {
+        UserRole.siswa => 'siswa_dashboard',
+        UserRole.guru => 'guru_dashboard',
+        UserRole.waliKelas || UserRole.guruBk => 'wali_dashboard',
+        UserRole.unsupported => 'unsupported',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -626,12 +601,25 @@ class _ScpMainShellState extends State<ScpMainShell> {
         _navigateBack();
       },
       child: Scaffold(
-        body: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          child: KeyedSubtree(
-            key: ValueKey(_currentRoute),
-            child: _buildCurrentScreen(),
-          ),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final screen = AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: KeyedSubtree(
+                key: ValueKey(_currentRoute),
+                child: _buildCurrentScreen(),
+              ),
+            );
+            if (constraints.maxWidth > 840) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 840),
+                  child: screen,
+                ),
+              );
+            }
+            return screen;
+          },
         ),
         bottomNavigationBar: showBottomNav
             ? AppBottomNavBar(

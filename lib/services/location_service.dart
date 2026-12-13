@@ -44,33 +44,26 @@ class GpsLocationData {
     return 'Koordinat: $coords$acc';
   }
 
-  String get primaryText {
-    switch (status) {
-      case GpsFetchStatus.loading:
-        return 'Mengambil lokasi GPS...';
-      case GpsFetchStatus.ready:
-        if (address != null && address!.trim().isNotEmpty) {
-          return 'Lokasi: ${address!.trim()}';
-        }
-        if (addressLoading) {
-          return 'Mencari keterangan alamat lokasi...';
-        }
-        return 'Koordinat GPS terdeteksi';
-      case GpsFetchStatus.denied:
-        return errorMessage ??
-            'Izin lokasi ditolak. Aktifkan izin lokasi agar keterangan lokasi tercatat.';
-      case GpsFetchStatus.deniedForever:
-        return errorMessage ??
-            'Izin lokasi diblokir permanen. Buka pengaturan aplikasi untuk mengaktifkan lokasi.';
-      case GpsFetchStatus.serviceDisabled:
-        return errorMessage ??
-            'Layanan GPS perangkat sedang nonaktif. Aktifkan GPS untuk mencatat lokasi.';
-      case GpsFetchStatus.unavailable:
-        return errorMessage ?? 'Lokasi GPS belum tersedia pada perangkat ini.';
-      case GpsFetchStatus.idle:
-        return 'Menunggu koordinat GPS...';
-    }
-  }
+  String get primaryText => switch (status) {
+        GpsFetchStatus.loading => 'Mengambil lokasi GPS...',
+        GpsFetchStatus.ready => address != null && address!.trim().isNotEmpty
+            ? 'Lokasi: ${address!.trim()}'
+            : addressLoading
+                ? 'Mencari keterangan alamat lokasi...'
+                : 'Koordinat GPS terdeteksi',
+        GpsFetchStatus.denied =>
+          errorMessage ??
+              'Izin lokasi ditolak. Aktifkan izin lokasi agar keterangan lokasi tercatat.',
+        GpsFetchStatus.deniedForever =>
+          errorMessage ??
+              'Izin lokasi diblokir permanen. Buka pengaturan aplikasi untuk mengaktifkan lokasi.',
+        GpsFetchStatus.serviceDisabled =>
+          errorMessage ??
+              'Layanan GPS perangkat sedang nonaktif. Aktifkan GPS untuk mencatat lokasi.',
+        GpsFetchStatus.unavailable =>
+          errorMessage ?? 'Lokasi GPS belum tersedia pada perangkat ini.',
+        GpsFetchStatus.idle => 'Menunggu koordinat GPS...',
+      };
 
   GpsLocationData copyWith({
     GpsFetchStatus? status,
@@ -99,8 +92,9 @@ class LocationService {
   /// Optional override for unit/widget tests to simulate GPS without platform channels.
   static Future<GpsLocationData> Function()? testLocationProvider;
 
-  /// Mengambil koordinat GPS terbaik lalu mengambil keterangan alamat dari server SCP.
-  /// Tidak melempar exception agar tidak menghalangi pengambilan foto bila GPS gagal.
+  /// Fetches current GPS coordinates and resolves the street address via [apiService].
+  ///
+  /// Never throws so photo capture remains available when GPS fails.
   static Future<GpsLocationData> fetchCurrentLocation({
     required ApiService apiService,
     void Function(GpsLocationData progress)? onProgress,

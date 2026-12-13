@@ -181,7 +181,7 @@ class _GuruScheduleInputScreenState extends State<GuruScheduleInputScreen> {
   Widget build(BuildContext context) {
     final durationMins = _calculateDurationMinutes();
     final durationHours = durationMins / 60.0;
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     final classrooms = widget.state.classrooms;
     final rooms = widget.state.rooms;
@@ -196,10 +196,10 @@ class _GuruScheduleInputScreenState extends State<GuruScheduleInputScreen> {
           top: 12,
           bottom: bottomInset > 0 ? bottomInset + 8 : 14,
         ),
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: AppColors.white,
-          border: const Border(top: BorderSide(color: AppColors.border)),
-          boxShadow: const [
+          border: Border(top: BorderSide(color: AppColors.border)),
+          boxShadow: [
             BoxShadow(
               color: Color(0x0A0F172A),
               blurRadius: 8,
@@ -220,6 +220,7 @@ class _GuruScheduleInputScreenState extends State<GuruScheduleInputScreen> {
             userName: 'Tambah Jadwal Mengajar',
             userSubtitle: widget.state.currentUser.name,
             leading: IconButton(
+              tooltip: 'Kembali',
               icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
               onPressed: widget.onBack,
             ),

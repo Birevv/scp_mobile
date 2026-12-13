@@ -69,7 +69,7 @@ class ScheduleConflictBottomSheet extends StatelessWidget {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: AppSpacing.lg),
                 decoration: BoxDecoration(
-                  color: AppColors.textTertiary.withOpacity(0.5),
+                  color: AppColors.textTertiary.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),

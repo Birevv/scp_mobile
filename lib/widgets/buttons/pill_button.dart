@@ -45,7 +45,7 @@ class PillButton extends StatelessWidget {
             boxShadow: isActive
                 ? [
                     BoxShadow(
-                      color: effectiveActiveColor.withOpacity(0.3),
+                      color: effectiveActiveColor.withValues(alpha: 0.3),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import '../constants/app_colors.dart';
 
 enum UserRole {
@@ -18,14 +19,14 @@ enum UserRole {
 
   bool get isMobileSupported => this != UserRole.unsupported;
 
-  static UserRole fromApiRole(String? roleName) {
-    final normalized = (roleName ?? '').trim().toLowerCase();
-    if (normalized == 'siswa') return UserRole.siswa;
-    if (normalized == 'guru') return UserRole.guru;
-    if (normalized == 'wali kelas') return UserRole.waliKelas;
-    if (normalized == 'guru bk') return UserRole.guruBk;
-    return UserRole.unsupported;
-  }
+  static UserRole fromApiRole(String? roleName) =>
+      switch ((roleName ?? '').trim().toLowerCase()) {
+        'siswa' => UserRole.siswa,
+        'guru' => UserRole.guru,
+        'wali kelas' => UserRole.waliKelas,
+        'guru bk' => UserRole.guruBk,
+        _ => UserRole.unsupported,
+      };
 }
 
 enum CycleType {
@@ -55,19 +56,13 @@ enum AttendanceStatus {
   final Color bgColor;
   const AttendanceStatus(this.label, this.color, this.bgColor);
 
-  static AttendanceStatus fromString(String? status) {
-    switch ((status ?? '').toLowerCase()) {
-      case 'izin':
-        return AttendanceStatus.izin;
-      case 'sakit':
-        return AttendanceStatus.sakit;
-      case 'alpa':
-        return AttendanceStatus.alpa;
-      case 'hadir':
-      default:
-        return AttendanceStatus.hadir;
-    }
-  }
+  static AttendanceStatus fromString(String? status) =>
+      switch ((status ?? '').toLowerCase()) {
+        'izin' => AttendanceStatus.izin,
+        'sakit' => AttendanceStatus.sakit,
+        'alpa' => AttendanceStatus.alpa,
+        _ => AttendanceStatus.hadir,
+      };
 }
 
 enum LeaveStatus {
@@ -80,34 +75,23 @@ enum LeaveStatus {
   final Color bgColor;
   const LeaveStatus(this.label, this.color, this.bgColor);
 
-  String get displayLabel {
-    switch (this) {
-      case LeaveStatus.pending:
-        return 'Menunggu Verifikasi';
-      case LeaveStatus.approved:
-        return 'Disetujui';
-      case LeaveStatus.rejected:
-        return 'Ditolak';
-    }
-  }
+  String get displayLabel => switch (this) {
+        LeaveStatus.pending => 'Menunggu Verifikasi',
+        LeaveStatus.approved => 'Disetujui',
+        LeaveStatus.rejected => 'Ditolak',
+      };
 
-  static LeaveStatus fromString(String? value) {
-    switch ((value ?? '').toLowerCase()) {
-      case 'approved':
-      case 'disetujui':
-        return LeaveStatus.approved;
-      case 'rejected':
-      case 'ditolak':
-        return LeaveStatus.rejected;
-      case 'pending':
-      default:
-        return LeaveStatus.pending;
-    }
-  }
+  static LeaveStatus fromString(String? value) =>
+      switch ((value ?? '').toLowerCase()) {
+        'approved' || 'disetujui' => LeaveStatus.approved,
+        'rejected' || 'ditolak' => LeaveStatus.rejected,
+        _ => LeaveStatus.pending,
+      };
 }
 
-/// Sinkron dengan ReasonTypeEnum di Website (SCP_SMK/app/Enums/ReasonTypeEnum.php)
-/// dan StoreLeaveRequest.php: sakit, izin, pulang_cepat, kegiatan_luar
+/// Leave categories aligned with the web backend `ReasonTypeEnum`.
+///
+/// Supports `sakit`, `izin`, `pulang_cepat`, and `kegiatan_luar`.
 enum LeaveType {
   sakit('Sakit', 'Sakit', 'Surat Keterangan Dokter / Klinik', false),
   izin('Izin', 'Izin', 'Keperluan Keluarga / Mendesak', false),
@@ -473,16 +457,16 @@ class StudentAttendance {
   final String studentName;
   final String nisn;
   final String className;
-  AttendanceStatus status;
+  final AttendanceStatus status;
   final bool isAutoSynced;
   final String? leaveReason;
-  String? notes;
+  final String? notes;
   final DateTime date;
   final String time;
   final String subject;
   final String teacherName;
 
-  StudentAttendance({
+  const StudentAttendance({
     required this.id,
     this.studentId,
     required this.studentName,
@@ -631,12 +615,12 @@ class LeaveRequest {
   final String reason;
   final String? documentPath;
   final String? documentName;
-  LeaveStatus status;
+  final LeaveStatus status;
   final String? rejectReason;
   final DateTime submittedAt;
   final String verifiedBy;
 
-  LeaveRequest({
+  const LeaveRequest({
     required this.id,
     required this.studentName,
     required this.nisn,
@@ -732,7 +716,7 @@ class LeaveRequest {
       documentPath: attachmentUrl,
       documentName:
           attachmentUrl != null && attachmentUrl.isNotEmpty
-              ? attachmentUrl.split('/').last
+              ? p.url.basename(Uri.tryParse(attachmentUrl)?.path ?? attachmentUrl)
               : null,
       status: LeaveStatus.fromString(
         (leaveInfoMap['status'] ?? json['status'])?.toString(),
@@ -796,46 +780,27 @@ class TeachingSchedule {
     this.statusLabel,
   });
 
-  static int? dayIndex(String dayName) {
-    switch (dayName.trim().toLowerCase()) {
-      case 'senin':
-        return DateTime.monday;
-      case 'selasa':
-        return DateTime.tuesday;
-      case 'rabu':
-        return DateTime.wednesday;
-      case 'kamis':
-        return DateTime.thursday;
-      case 'jumat':
-        return DateTime.friday;
-      case 'sabtu':
-        return DateTime.saturday;
-      case 'minggu':
-        return DateTime.sunday;
-      default:
-        return null;
-    }
-  }
+  static int? dayIndex(String dayName) =>
+      switch (dayName.trim().toLowerCase()) {
+        'senin' => DateTime.monday,
+        'selasa' => DateTime.tuesday,
+        'rabu' => DateTime.wednesday,
+        'kamis' => DateTime.thursday,
+        'jumat' => DateTime.friday,
+        'sabtu' => DateTime.saturday,
+        'minggu' => DateTime.sunday,
+        _ => null,
+      };
 
-  static String indonesianDayName(DateTime date) {
-    switch (date.weekday) {
-      case DateTime.monday:
-        return 'Senin';
-      case DateTime.tuesday:
-        return 'Selasa';
-      case DateTime.wednesday:
-        return 'Rabu';
-      case DateTime.thursday:
-        return 'Kamis';
-      case DateTime.friday:
-        return 'Jumat';
-      case DateTime.saturday:
-        return 'Sabtu';
-      case DateTime.sunday:
-      default:
-        return 'Minggu';
-    }
-  }
+  static String indonesianDayName(DateTime date) => switch (date.weekday) {
+        DateTime.monday => 'Senin',
+        DateTime.tuesday => 'Selasa',
+        DateTime.wednesday => 'Rabu',
+        DateTime.thursday => 'Kamis',
+        DateTime.friday => 'Jumat',
+        DateTime.saturday => 'Sabtu',
+        _ => 'Minggu',
+      };
 
   static DateTime resolveTargetDateForDay(String dayName, {DateTime? now}) {
     final current = now ?? DateTime.now();
@@ -922,13 +887,14 @@ class TeachingSchedule {
   static int? parseTimeToMinutes(String raw) {
     final cleaned = raw.trim();
     if (cleaned.isEmpty) return null;
-    final parts = cleaned.split(':');
-    if (parts.length < 2) return null;
-    final hour = int.tryParse(parts[0].trim());
-    final minute = int.tryParse(parts[1].trim());
-    if (hour == null || minute == null) return null;
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-    return hour * 60 + minute;
+    if (cleaned.split(':') case [final rawHour, final rawMinute, ...]) {
+      final hour = int.tryParse(rawHour.trim());
+      final minute = int.tryParse(rawMinute.trim());
+      if (hour == null || minute == null) return null;
+      if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+      return hour * 60 + minute;
+    }
+    return null;
   }
 
   bool isOngoingAt(DateTime now) {

@@ -50,7 +50,7 @@ class AlertCard extends StatelessWidget {
         color: _bgColors[type],
         borderRadius: BorderRadius.circular(AppSpacing.radiusMedium),
         border: Border.all(
-          color: _iconColors[type]!.withOpacity(0.3),
+          color: _iconColors[type]!.withValues(alpha: 0.3),
           width: 1,
         ),
       ),
@@ -96,12 +96,15 @@ class AlertCard extends StatelessWidget {
                 ),
               ),
               if (onClose != null)
-                GestureDetector(
-                  onTap: onClose,
-                  child: Padding(
-                    padding: const EdgeInsets.all(4.0),
-                    child: Icon(Icons.close, size: 16, color: _textColors[type]),
+                IconButton(
+                  onPressed: onClose,
+                  tooltip: 'Tutup',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
                   ),
+                  icon: Icon(Icons.close, size: 18, color: _textColors[type]),
                 ),
             ],
           ),
@@ -114,16 +117,14 @@ class AlertCard extends StatelessWidget {
     );
   }
 
-  Widget _getAlertIcon(AlertType type) {
-    switch (type) {
-      case AlertType.success:
-        return const Icon(Icons.check_circle, color: Colors.white, size: 18);
-      case AlertType.warning:
-        return const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 18);
-      case AlertType.error:
-        return const Icon(Icons.error_outline, color: Colors.white, size: 18);
-      case AlertType.info:
-        return const Icon(Icons.info_outline, color: Colors.white, size: 18);
-    }
-  }
+  Widget _getAlertIcon(AlertType type) => switch (type) {
+        AlertType.success =>
+          const Icon(Icons.check_circle, color: Colors.white, size: 18),
+        AlertType.warning =>
+          const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 18),
+        AlertType.error =>
+          const Icon(Icons.error_outline, color: Colors.white, size: 18),
+        AlertType.info =>
+          const Icon(Icons.info_outline, color: Colors.white, size: 18),
+      };
 }

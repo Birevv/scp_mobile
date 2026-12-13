@@ -18,7 +18,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    final testSchedule = TeachingSchedule(
+    const testSchedule = TeachingSchedule(
       id: '101',
       subjectName: 'Pemrograman Web',
       className: 'XI RPL 1',
@@ -89,7 +89,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    final testSchedule = TeachingSchedule(
+    const testSchedule = TeachingSchedule(
       id: '202',
       subjectName: 'Bimbingan Karir & Konseling',
       className: 'XII RPL 2',
@@ -180,7 +180,7 @@ void main() {
       canFillOverride: true,
     );
 
-    final futureSched = TeachingSchedule(
+    const futureSched = TeachingSchedule(
       id: '302',
       subjectName: 'Pemrograman Web Mendatang',
       className: 'XII RPL 1',

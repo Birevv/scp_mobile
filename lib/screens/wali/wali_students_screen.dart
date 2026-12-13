@@ -91,6 +91,7 @@ class _WaliStudentsScreenState extends State<WaliStudentsScreen> {
             userSubtitle: subtitle,
             leading: widget.onBack != null
                 ? IconButton(
+                    tooltip: 'Kembali',
                     icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                     onPressed: widget.onBack,
                   )
@@ -248,7 +249,7 @@ class _WaliStudentsScreenState extends State<WaliStudentsScreen> {
   }
 
   void _showStudentDetailModal(BuildContext context, HomeroomStudent student) {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -271,7 +272,7 @@ class _WaliStudentsScreenState extends State<WaliStudentsScreen> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: AppSpacing.lg),
                 decoration: BoxDecoration(
-                  color: AppColors.textTertiary.withOpacity(0.5),
+                  color: AppColors.textTertiary.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -323,9 +324,13 @@ class _WaliStudentsScreenState extends State<WaliStudentsScreen> {
                   style: AppTypography.smallHint.copyWith(fontWeight: FontWeight.w600),
                 ),
                 Text(
-                  student.percentage != null ? '${student.percentage}%' : '— (Belum ada presensi)',
+                  student.percentage != null
+                      ? '${student.percentage}%'
+                      : '- (Belum ada presensi)',
                   style: AppTypography.smallHint.copyWith(
-                    color: (student.percentage ?? 0) >= 85 ? AppColors.successHadir : AppColors.errorAlpa,
+                    color: (student.percentage ?? 0) >= 85
+                        ? AppColors.statusApprovedText
+                        : AppColors.statusRejectedText,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

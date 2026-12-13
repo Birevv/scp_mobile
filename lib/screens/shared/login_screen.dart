@@ -95,7 +95,7 @@ class _LoginScreenState extends State<LoginScreen> {
     bool otpSent = false;
     bool busy = false;
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -104,7 +104,7 @@ class _LoginScreenState extends State<LoginScreen> {
           builder: (ctx, setSheetState) {
             return Padding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom,
+                bottom: MediaQuery.viewInsetsOf(ctx).bottom,
               ),
               child: Container(
                 decoration: const BoxDecoration(
@@ -299,7 +299,12 @@ class _LoginScreenState extends State<LoginScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      emailCtrl.dispose();
+      otpCtrl.dispose();
+      passCtrl.dispose();
+      confirmCtrl.dispose();
+    });
   }
 
   @override
@@ -316,7 +321,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Header Identitas (Notion-style: Minimal, Ringkas, Elegan)
+                  // Institutional identity header.
                   Row(
                     children: [
                       Image.asset(
@@ -520,6 +525,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 size: 20,
                               ),
                               suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Tampilkan kata sandi'
+                                    : 'Sembunyikan kata sandi',
                                 icon: Icon(
                                   _obscurePassword
                                       ? Icons.visibility_off_outlined

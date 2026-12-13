@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import '../widgets/indicators/heads_up_notification_banner.dart';
 import 'local_notification_service.dart';
 
-/// InAppNotificationService - Pengelola Notifikasi Melayang (Heads-Up Banner) & Notifikasi Sistem HP
-/// Menggunakan Overlay global untuk tampilan dalam aplikasi dan LocalNotificationService untuk notifikasi sistem (status bar / tray) Android/iOS.
+/// Manages floating in-app heads-up banners and device system notifications.
+///
+/// Uses a global overlay for in-app alerts and delegates system tray delivery
+/// to [LocalNotificationService].
 class InAppNotificationService {
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
 
   static OverlayEntry? _currentOverlay;
 
-  /// Menampilkan banner notifikasi heads-up di layar aplikasi DAN mengirim notifikasi ke sistem HP
+  /// Displays an in-app heads-up banner and optionally sends a system notification.
   static void show({
     BuildContext? context,
     required String title,
@@ -64,13 +66,13 @@ class InAppNotificationService {
     overlay.insert(_currentOverlay!);
   }
 
-  /// Menutup notifikasi aktif saat ini
+  /// Dismisses the currently visible heads-up notification overlay.
   static void dismiss() {
     _currentOverlay?.remove();
     _currentOverlay = null;
   }
 
-  /// Simulasi Notifikasi 15 Menit Sebelum Waktu Habis (Untuk Demo UKK & Uji Coba)
+  /// Triggers a sample class-ending reminder notification for testing.
   static void simulateClassEndingSoon({
     BuildContext? context,
     String currentSubject = 'Pemrograman Perangkat Bergerak',

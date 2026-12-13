@@ -15,7 +15,7 @@ import '../../widgets/menu_grid.dart';
 
 class SiswaDashboardScreen extends StatefulWidget {
   final AppState state;
-  final Function(String routeName) onNavigate;
+  final ValueChanged<String> onNavigate;
   final DateTime Function()? clock;
 
   const SiswaDashboardScreen({

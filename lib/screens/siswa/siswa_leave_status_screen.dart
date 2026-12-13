@@ -33,7 +33,7 @@ class _SiswaLeaveStatusScreenState extends State<SiswaLeaveStatusScreen> {
   final List<String> _tabs = ['Semua', 'Menunggu', 'Disetujui', 'Ditolak'];
 
   void _confirmCancelRequest(BuildContext context, LeaveRequest req) {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -125,6 +125,7 @@ class _SiswaLeaveStatusScreenState extends State<SiswaLeaveStatusScreen> {
             showCycleBadge: false,
             leading: widget.onBack != null
                 ? IconButton(
+                    tooltip: 'Kembali',
                     icon: const Icon(
                       Icons.arrow_back_rounded,
                       color: Colors.white,
@@ -323,7 +324,7 @@ class _SiswaLeaveStatusScreenState extends State<SiswaLeaveStatusScreen> {
   }
 
   void _showLeaveDetailModal(BuildContext context, LeaveRequest req) {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

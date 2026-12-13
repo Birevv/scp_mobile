@@ -3,42 +3,33 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_colors.dart';
 import 'header_background_pattern.dart';
 
-/// Reusable Standardized Page Header for SCP Mobile
+/// Standardized page header shared across main SCP Mobile screens.
 ///
-/// Digunakan secara konsisten pada seluruh halaman utama (Jadwal Pelajaran,
-/// Perizinan Saya, Riwayat Kehadiran) sesuai spesifikasi desain PRD/UX:
-/// - Background: #203F91
-/// - Horizontal padding: 20 px
-/// - Vertical padding: 18-20 px (memperhitungkan notch/status bar)
-/// - Title: 22 px, font weight 600-700
-/// - Subtitle: 14 px, regular (format: `${studentName} • ${className}`)
-/// - Badge: 12 px, semibold, background #079F92, border radius 999 px
-/// - Spacing: title-to-badge 8 px, title-to-subtitle 6 px
-/// - Bottom corner radius: 24 px
-/// - Dynamic height (tanpa fixed height), anti-overflow pada layar sempit
+/// Renders the `#203F91` header surface with bottom radius `24`, title,
+/// subtitle (`studentName • className`), and optional `#079F92` cycle badge.
 class ScpPageHeader extends StatelessWidget {
-  /// Judul halaman (e.g. 'Jadwal Pelajaran', 'Perizinan Saya', 'Riwayat Kehadiran')
+  /// The page title displayed at the top of the header.
   final String title;
 
-  /// Nama siswa yang sedang login (e.g. 'BIMA REVAN SAPUTRA')
+  /// The name of the signed-in student or user.
   final String studentName;
 
-  /// Nama kelas aktif (e.g. 'XII RPL 2')
+  /// The active class or assignment label.
   final String className;
 
-  /// Label putaran blok (e.g. 'Putaran 1', 'Putaran 2')
+  /// The active cycle label, such as `'Putaran 1'` or `'Putaran 2'`.
   final String? cycleLabel;
 
-  /// Flag pengontrol visibilitas badge putaran
+  /// Whether the cycle badge is visible in the header.
   final bool showCycleBadge;
 
-  /// Widget opsional di sisi kiri (e.g. tombol kembali jika digunakan sebagai subhalaman)
+  /// An optional widget placed before the title, such as a back button.
   final Widget? leading;
 
-  /// Widget opsional di sisi kanan (e.g. tombol filter atau aksi cepat)
+  /// An optional action widget placed on the trailing side of the header.
   final Widget? actionButton;
 
-  /// Widget opsional di bawah subtitle (e.g. filter pills tambahan)
+  /// An optional widget displayed below the subtitle, such as filter pills.
   final Widget? bottomChild;
 
   const ScpPageHeader({
@@ -53,7 +44,7 @@ class ScpPageHeader extends StatelessWidget {
     this.bottomChild,
   });
 
-  /// Format subtitle konsisten: `BIMA REVAN SAPUTRA • XII RPL 2`
+  /// The formatted subtitle combining [studentName] and [className].
   String get formattedSubtitle {
     final cleanName = studentName.trim();
     final cleanClass = className.trim();
@@ -68,7 +59,7 @@ class ScpPageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topPad = MediaQuery.of(context).padding.top;
+    final topPad = MediaQuery.paddingOf(context).top;
     final effectiveTop = topPad > 0 ? topPad + 18.0 : 20.0;
     final bool shouldDisplayBadge = showCycleBadge &&
         cycleLabel != null &&
@@ -207,6 +198,6 @@ class ScpPageHeader extends StatelessWidget {
   }
 }
 
-/// Alias typedef for uppercase notation compatibility
+/// Alias for uppercase notation compatibility with [ScpPageHeader].
 typedef SCPPageHeader = ScpPageHeader;
 

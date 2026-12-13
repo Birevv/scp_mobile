@@ -17,13 +17,15 @@ enum AuthStatus {
 
 class AppState extends ChangeNotifier {
   final ApiService _apiService;
+  final bool _ownsApiService;
   final TokenStorage _tokenStorage;
 
   AppState({
     ApiService? apiService,
     TokenStorage? tokenStorage,
     bool autoStartScheduleMonitoring = true,
-  })  : _apiService = apiService ?? ApiService(),
+  })  : _ownsApiService = apiService == null,
+        _apiService = apiService ?? ApiService(),
         _tokenStorage = tokenStorage ?? const SecureTokenStorage() {
     _apiService.onUnauthorized = _handleUnauthorizedSession;
     if (autoStartScheduleMonitoring) {
@@ -34,6 +36,9 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     stopScheduleMonitoring();
+    if (_ownsApiService) {
+      _apiService.close();
+    }
     super.dispose();
   }
 
@@ -107,9 +112,7 @@ class AppState extends ChangeNotifier {
   ApiService get apiService => _apiService;
   TokenStorage get tokenStorage => _tokenStorage;
 
-  // ===========================================================================
-  // AUTHENTICATION & SESSION STATE
-  // ===========================================================================
+  // Authentication and session state.
   AuthStatus _authStatus = AuthStatus.checking;
   AuthStatus get authStatus => _authStatus;
   bool get isAuthenticated =>
@@ -133,9 +136,7 @@ class AppState extends ChangeNotifier {
 
   UserRole get currentRole => _currentUser?.role ?? UserRole.unsupported;
 
-  // ===========================================================================
-  // GLOBAL ACADEMIC CONFIGURATION STATE (FROM BACKEND)
-  // ===========================================================================
+  // Global academic configuration synced from backend.
   CycleType _activeCycle = CycleType.putaran1;
   CycleType get activeCycle => _activeCycle;
 
@@ -186,9 +187,7 @@ class AppState extends ChangeNotifier {
   String? _pklJournalsError;
   String? get pklJournalsError => _pklJournalsError;
 
-  // ===========================================================================
-  // LOADING & ERROR STATES PER FEATURE
-  // ===========================================================================
+  // Per-feature loading and error states.
   bool _isLoadingDashboard = false;
   bool get isLoadingDashboard => _isLoadingDashboard;
   String? _dashboardError;
@@ -229,9 +228,7 @@ class AppState extends ChangeNotifier {
   String? _referencesError;
   String? get referencesError => _referencesError;
 
-  // ===========================================================================
-  // OPERATIONAL DATA STORES (POPULATED EXCLUSIVELY FROM BACKEND API)
-  // ===========================================================================
+  // Operational data stores populated from the backend API.
   StudentAttendanceSummary _studentSummary = const StudentAttendanceSummary();
   StudentAttendanceSummary get studentSummary => _studentSummary;
 
@@ -425,9 +422,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ===========================================================================
-  // SCHEDULE NOTIFICATION (15 Menit Sebelum Waktu Habis & Demo Simulasi)
-  // ===========================================================================
+  // Schedule monitoring timer and 15-minute ending alerts.
   Timer? _scheduleMonitoringTimer;
   final Set<String> _notifiedEndingScheduleIds = {};
   final Set<String> _notifiedPklReminderKeys = {};
@@ -484,43 +479,43 @@ class AppState extends ChangeNotifier {
       if (schedule.isKbmDisabled) continue;
       if (_notifiedEndingScheduleIds.contains(schedule.id)) continue;
 
-      final parts = schedule.endTime.split(':');
-      if (parts.length < 2) continue;
-      final hour = int.tryParse(parts[0]);
-      final minute = int.tryParse(parts[1]);
-      if (hour == null || minute == null) continue;
+      if (schedule.endTime.split(':') case [final rawHour, final rawMinute, ...]) {
+        final hour = int.tryParse(rawHour);
+        final minute = int.tryParse(rawMinute);
+        if (hour == null || minute == null) continue;
 
-      final endDateTime = DateTime(now.year, now.month, now.day, hour, minute);
-      final diff = endDateTime.difference(now);
+        final endDateTime = DateTime(now.year, now.month, now.day, hour, minute);
+        final diff = endDateTime.difference(now);
 
-      // Tepat atau di dalam rentang 15 menit sebelum waktu selesai
-      if (diff.inSeconds > 0 && diff.inMinutes <= 15) {
-        _notifiedEndingScheduleIds.add(schedule.id);
+        // Trigger once within the 15-minute window before the session ends.
+        if (diff.inSeconds > 0 && diff.inMinutes <= 15) {
+          _notifiedEndingScheduleIds.add(schedule.id);
 
-        final nextSchedule =
-            (i + 1 < _todaySchedules.length) ? _todaySchedules[i + 1] : null;
-        final isTeacher = _currentUser?.role.isTeacher ?? false;
+          final nextSchedule =
+              (i + 1 < _todaySchedules.length) ? _todaySchedules[i + 1] : null;
+          final isTeacher = _currentUser?.role.isTeacher ?? false;
 
-        final title =
-            '15 Menit Menuju Pergantian Jam (Selesai ${schedule.endTime} WIB)';
-        final message = isTeacher
-            ? 'Sesi mengajar "${schedule.subjectName}" di ${schedule.className} (${schedule.roomName}) segera berakhir. ${nextSchedule != null ? 'Sesi berikutnya: "${nextSchedule.subjectName}" di ${nextSchedule.roomName} (${nextSchedule.startTime} WIB).' : 'Sesi terakhir hari ini selesai.'}'
-            : 'Pelajaran "${schedule.subjectName}" di ${schedule.roomName} segera berakhir. ${nextSchedule != null ? 'Sesi berikutnya: "${nextSchedule.subjectName}" bersama ${nextSchedule.teacherName} (${nextSchedule.startTime} WIB).' : 'Sesi terakhir hari ini selesai.'}';
+          final title =
+              '15 Menit Menuju Pergantian Jam (Selesai ${schedule.endTime} WIB)';
+          final message = isTeacher
+              ? 'Sesi mengajar "${schedule.subjectName}" di ${schedule.className} (${schedule.roomName}) segera berakhir. ${nextSchedule != null ? 'Sesi berikutnya: "${nextSchedule.subjectName}" di ${nextSchedule.roomName} (${nextSchedule.startTime} WIB).' : 'Sesi terakhir hari ini selesai.'}'
+              : 'Pelajaran "${schedule.subjectName}" di ${schedule.roomName} segera berakhir. ${nextSchedule != null ? 'Sesi berikutnya: "${nextSchedule.subjectName}" bersama ${nextSchedule.teacherName} (${nextSchedule.startTime} WIB).' : 'Sesi terakhir hari ini selesai.'}';
 
-        InAppNotificationService.show(
-          title: title,
-          message: message,
-          primaryActionLabel: isTeacher ? 'Isi Jurnal' : 'Lihat Jadwal',
-          onPrimaryAction: () {
-            if (isTeacher) {
-              selectScheduleForJournal(schedule);
-            }
-          },
-          secondaryActionLabel: 'Tutup',
-          sendToSystemNotification: true,
-          payload: isTeacher ? 'guru_journal_input' : 'siswa_schedule',
-        );
-        break;
+          InAppNotificationService.show(
+            title: title,
+            message: message,
+            primaryActionLabel: isTeacher ? 'Isi Jurnal' : 'Lihat Jadwal',
+            onPrimaryAction: () {
+              if (isTeacher) {
+                selectScheduleForJournal(schedule);
+              }
+            },
+            secondaryActionLabel: 'Tutup',
+            sendToSystemNotification: true,
+            payload: isTeacher ? 'guru_journal_input' : 'siswa_schedule',
+          );
+          break;
+        }
       }
     }
   }
@@ -555,9 +550,7 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  // ===========================================================================
-  // 1. TOKEN VALIDATION ON APP START (`GET /api/me`)
-  // ===========================================================================
+  // Token validation on app start (`GET /api/me`).
   Future<AuthStatus> checkInitialAuth() async {
     _authStatus = AuthStatus.checking;
     _authErrorMessage = null;
@@ -565,7 +558,7 @@ class AppState extends ChangeNotifier {
 
     final savedToken = await _tokenStorage.readToken();
     if (savedToken == null || savedToken.isEmpty) {
-      // Kondisi C — Tidak ada token
+      // No saved token found.
       _apiService.setAuthToken(null);
       _currentUser = null;
       _authStatus = AuthStatus.unauthenticated;
@@ -577,7 +570,7 @@ class AppState extends ChangeNotifier {
     final res = await _apiService.fetchMe();
 
     if (res.success && res.data is Map<String, dynamic>) {
-      // Kondisi A — Token valid
+      // Saved token is valid.
       final userMap = res.data['user'] is Map<String, dynamic>
           ? res.data['user'] as Map<String, dynamic>
           : res.data as Map<String, dynamic>;
@@ -589,7 +582,7 @@ class AppState extends ChangeNotifier {
     }
 
     if (res.isNetworkError) {
-      // Kondisi D — Backend tidak dapat dihubungi
+      // Backend unreachable.
       _authStatus = AuthStatus.connectionError;
       _authErrorMessage =
           'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
@@ -597,7 +590,7 @@ class AppState extends ChangeNotifier {
       return _authStatus;
     }
 
-    // Kondisi B — Token tidak valid atau kedaluwarsa (HTTP 401 / 403)
+    // Saved token is invalid or expired (HTTP 401/403).
     await _tokenStorage.deleteToken();
     _apiService.setAuthToken(null);
     _currentUser = null;
@@ -606,9 +599,7 @@ class AppState extends ChangeNotifier {
     return _authStatus;
   }
 
-  // ===========================================================================
-  // 2. REAL BACKEND LOGIN (`POST /api/login`)
-  // ===========================================================================
+  // Backend login (`POST /api/login`).
   Future<ApiResponse> login({
     required String identifier,
     required String password,
@@ -697,9 +688,7 @@ class AppState extends ChangeNotifier {
     return res;
   }
 
-  // ===========================================================================
-  // 3. LOGOUT & SESSION CLEANUP (`POST /api/logout`)
-  // ===========================================================================
+  // Logout and session cleanup (`POST /api/logout`).
   Future<void> logout() async {
     try {
       if (_apiService.hasToken) {
@@ -760,9 +749,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ===========================================================================
-  // 4. ROLE-BASED INITIAL DATA LOADING
-  // ===========================================================================
+  // Role-based initial data loading.
   Future<void> loadInitialDataForCurrentRole() async {
     if (!isAuthenticated || _currentUser == null) return;
 
@@ -775,7 +762,6 @@ class AppState extends ChangeNotifier {
           fetchStudentHistoryData(),
           fetchAcademicCalendarEvents(),
         ]);
-        break;
       case UserRole.guru:
         await Future.wait([
           fetchTeacherDashboardData(),
@@ -784,7 +770,6 @@ class AppState extends ChangeNotifier {
           fetchReferenceData(),
           fetchAcademicCalendarEvents(),
         ]);
-        break;
       case UserRole.waliKelas:
         await Future.wait([
           fetchHomeroomDashboardData(),
@@ -796,7 +781,6 @@ class AppState extends ChangeNotifier {
           fetchTeacherJournalsData(),
           fetchReferenceData(),
         ]);
-        break;
       case UserRole.guruBk:
         await Future.wait([
           fetchHomeroomDashboardData(),
@@ -805,15 +789,12 @@ class AppState extends ChangeNotifier {
           fetchAcademicCalendarEvents(),
           fetchReferenceData(),
         ]);
-        break;
       case UserRole.unsupported:
         break;
     }
   }
 
-  // ===========================================================================
-  // 5. STUDENT API INTEGRATIONS (`/api/student/*`)
-  // ===========================================================================
+  // Student API integrations (`/api/student/*`).
   Future<void> fetchStudentDashboardData() async {
     _isLoadingDashboard = true;
     _dashboardError = null;
@@ -1176,9 +1157,7 @@ class AppState extends ChangeNotifier {
     return res;
   }
 
-  // ===========================================================================
-  // 6. TEACHER API INTEGRATIONS (`/api/teacher/*`)
-  // ===========================================================================
+  // Teacher API integrations (`/api/teacher/*`).
   Future<void> fetchTeacherDashboardData() async {
     _isLoadingDashboard = true;
     _dashboardError = null;
@@ -1638,10 +1617,8 @@ class AppState extends ChangeNotifier {
     return res;
   }
 
-  // ===========================================================================
-  // 7. HOMEROOM & GURU BK API INTEGRATIONS (`/api/homeroom/*`)
-  // ===========================================================================
-  Future<void> fetchHomeroomDashboardData({dynamic classroomId}) async {
+  // Homeroom and counseling teacher API integrations (`/api/homeroom/*`).
+  Future<void> fetchHomeroomDashboardData({Object? classroomId}) async {
     _isLoadingDashboard = true;
     _dashboardError = null;
     if (classroomId != null) {
@@ -1717,7 +1694,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> fetchHomeroomStudentsData({dynamic classroomId}) async {
+  Future<void> fetchHomeroomStudentsData({Object? classroomId}) async {
     _isLoadingHomeroomStudents = true;
     _homeroomStudentsError = null;
     notifyListeners();
@@ -1890,9 +1867,7 @@ class AppState extends ChangeNotifier {
     return res;
   }
 
-  // ===========================================================================
-  // 8. PROFILE & PASSWORD MANAGEMENT (`/api/profile`, `/api/forgot-password/*`)
-  // ===========================================================================
+  // Profile and password management (`/api/profile`, `/api/forgot-password/*`).
   Future<ApiResponse> updateProfileOnServer({
     String? fullName,
     String? name,
@@ -1951,20 +1926,12 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  // ===========================================================================
-  // HELPER: EXTRACT LIST FROM PAGINATED OR DIRECT JSON RESPONSE
-  // ===========================================================================
-  List<Map<String, dynamic>> _extractList(dynamic raw) {
-    if (raw is List) {
-      return raw.whereType<Map<String, dynamic>>().toList();
-    }
-    if (raw is Map<String, dynamic>) {
-      if (raw['data'] is List) {
-        return (raw['data'] as List)
-            .whereType<Map<String, dynamic>>()
-            .toList();
-      }
-    }
-    return const [];
-  }
+  // Extracts a JSON object list from either a direct array or paginated envelope.
+  List<Map<String, dynamic>> _extractList(Object? raw) => switch (raw) {
+        final List<Object?> items =>
+          items.whereType<Map<String, dynamic>>().toList(),
+        {'data': final List<Object?> items} =>
+          items.whereType<Map<String, dynamic>>().toList(),
+        _ => const [],
+      };
 }
