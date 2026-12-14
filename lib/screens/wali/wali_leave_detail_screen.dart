@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_typography.dart';
 import '../../constants/app_spacing.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/headers/header_with_gradient.dart';
+import '../../widgets/cards/on_demand_photo_card.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/buttons/primary_button.dart';
 
@@ -176,114 +178,14 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
     }
   }
 
-  void _showDocumentPreview(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusLarge),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: const BoxDecoration(
-                color: AppColors.primaryBlue,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(AppSpacing.radiusLarge),
-                  topRight: Radius.circular(AppSpacing.radiusLarge),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Pratinjau Bukti Surat',
-                    style: AppTypography.cardTitle.copyWith(color: Colors.white),
-                  ),
-                  IconButton(
-                    tooltip: 'Tutup',
-                    icon: const Icon(Icons.close, color: Colors.white, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                children: [
-                  Container(
-                    height: 260,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: AppColors.background,
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusMedium),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusMedium),
-                      child: InteractiveViewer(
-                        minScale: 1.0,
-                        maxScale: 4.0,
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.description_outlined,
-                                size: 64,
-                                color: AppColors.primaryIndigo,
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              Text(
-                                _currentRequest.documentName ?? 'Surat_Keterangan_Resmi.pdf',
-                                style: AppTypography.cardTitle.copyWith(fontSize: 14),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Dokumen Resmi Terverifikasi (Digital Scan)',
-                                style: AppTypography.smallHint,
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: AppColors.alertGreenBg,
-                                  borderRadius: BorderRadius.circular(AppSpacing.radiusSmall),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.verified, size: 14, color: AppColors.successHadir),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'Tanda Tangan & Cap Sah',
-                                      style: AppTypography.microBadge.copyWith(
-                                        color: AppColors.successHadir,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'Dapat diperbesar dengan gesture cubit zoom.',
-                    style: AppTypography.smallHint.copyWith(color: AppColors.textTertiary),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+  Future<void> _copyPhone(String phone) async {
+    await Clipboard.setData(ClipboardData(text: phone));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Nomor kontak disalin: $phone'),
+        backgroundColor: AppColors.secondaryTeal,
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -293,6 +195,10 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
     final req = _currentRequest;
     final durationDays = req.endDate.difference(req.startDate).inDays + 1;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final cleanPhone = (req.studentPhone ?? '').trim();
+    final hasValidPhone = cleanPhone.isNotEmpty && cleanPhone != '-';
+    final hasAttachment =
+        req.documentPath != null && req.documentPath!.trim().isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -431,52 +337,57 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                        const Divider(height: 1, color: AppColors.border),
-                        const SizedBox(height: AppSpacing.md),
-                        // Parent contact action
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.phone_outlined, size: 16, color: AppColors.textSecondary),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Wali: +62 812-3456-7890',
+                        if (hasValidPhone) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          const Divider(height: 1, color: AppColors.border),
+                          const SizedBox(height: AppSpacing.sm),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.phone_outlined,
+                                size: 16,
+                                color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Kontak: $cleanPhone',
                                   style: AppTypography.smallHint.copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),
-                                ),
-                              ],
-                            ),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: AppColors.teamTeal),
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(AppSpacing.radiusMedium),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              icon: const Icon(Icons.chat_outlined, size: 14, color: AppColors.teamTeal),
-                              label: Text(
-                                'WhatsApp Ortu',
-                                style: AppTypography.microBadge.copyWith(
-                                  color: AppColors.teamTeal,
-                                ),
-                              ),
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Membuka kontak WhatsApp orang tua siswa...'),
-                                    backgroundColor: AppColors.teamTeal,
-                                    duration: Duration(seconds: 2),
+                              const SizedBox(width: 8),
+                              SizedBox(
+                                height: 44,
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    side: const BorderSide(color: AppColors.secondaryTeal),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(AppSpacing.radiusMedium),
+                                    ),
                                   ),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
+                                  icon: const Icon(
+                                    Icons.copy_rounded,
+                                    size: 15,
+                                    color: AppColors.secondaryTeal,
+                                  ),
+                                  label: Text(
+                                    'Salin',
+                                    style: AppTypography.microBadge.copyWith(
+                                      color: AppColors.secondaryTeal,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  onPressed: () => _copyPhone(cleanPhone),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -493,7 +404,10 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('Jenis Surat:', style: AppTypography.smallHint),
+                            Flexible(
+                              child: Text('Jenis Surat:', style: AppTypography.smallHint),
+                            ),
+                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
@@ -518,24 +432,51 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text('Rentang Tanggal:', style: AppTypography.smallHint),
-                            Text(
-                              '${req.startDate.day}/${req.startDate.month}/${req.startDate.year} s/d ${req.endDate.day}/${req.endDate.month}/${req.endDate.year}',
-                              style: AppTypography.smallHint.copyWith(
-                                fontWeight: FontWeight.w700,
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                '${req.startDate.day}/${req.startDate.month}/${req.startDate.year} s/d ${req.endDate.day}/${req.endDate.month}/${req.endDate.year}',
+                                style: AppTypography.smallHint.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                textAlign: TextAlign.end,
                               ),
                             ),
                           ],
                         ),
+                        if (req.leaveTime != null && req.leaveTime!.trim().isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('Jam / Sesi Pergi:', style: AppTypography.smallHint),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  '${req.leaveTime} WIB',
+                                  style: AppTypography.smallHint.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  textAlign: TextAlign.end,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: AppSpacing.sm),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text('Total Durasi:', style: AppTypography.smallHint),
-                            Text(
-                              '$durationDays Hari Pembelajaran',
-                              style: AppTypography.smallHint.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primaryBlue,
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                '$durationDays Hari Pembelajaran',
+                                style: AppTypography.smallHint.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryBlue,
+                                ),
+                                textAlign: TextAlign.end,
                               ),
                             ),
                           ],
@@ -552,57 +493,46 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
                   const SizedBox(height: AppSpacing.sm),
                   SoftCard(
                     padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Text(
-                      req.reason,
-                      style: AppTypography.bodyText,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Text(
+                        req.reason.isNotEmpty ? req.reason : '-',
+                        style: AppTypography.bodyText,
+                      ),
                     ),
                   ),
 
                   const SizedBox(height: AppSpacing.lg),
 
-                  // Lampiran Dokumen
+                  // Lampiran Dokumen Asli (On-Demand)
                   Text('Bukti Lampiran Dokumen', style: AppTypography.sectionTitle),
                   const SizedBox(height: AppSpacing.sm),
-                  SoftCard(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.attachment_rounded,
-                              color: AppColors.primaryBlue,
-                              size: 24,
+                  if (hasAttachment)
+                    OnDemandPhotoCard(
+                      apiService: widget.state.apiService,
+                      rawPhotoUrl: req.documentPath!,
+                      title: 'Lampiran Izin - ${req.studentName}',
+                    )
+                  else
+                    SoftCard(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.image_not_supported_outlined,
+                            color: AppColors.textTertiary,
+                            size: 22,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              'Tidak ada lampiran bukti foto pada pengajuan ini.',
+                              style: AppTypography.smallHint,
                             ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                req.documentName ?? 'Surat_Keterangan_Dokter.pdf',
-                                style: AppTypography.cardTitle.copyWith(fontSize: 13),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primaryBlue,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(AppSpacing.radiusMedium),
-                                ),
-                              ),
-                              icon: const Icon(Icons.fullscreen, size: 16, color: Colors.white),
-                              label: Text(
-                                'Buka Bukti',
-                                style: AppTypography.microBadge.copyWith(color: Colors.white),
-                              ),
-                              onPressed: () => _showDocumentPreview(context),
-                            ),
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
 
                   const SizedBox(height: AppSpacing.xl),
 
@@ -614,11 +544,36 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
                         color: req.status.bgColor,
                         borderRadius: BorderRadius.circular(AppSpacing.radiusMedium),
                       ),
-                      child: Center(
-                        child: Text(
-                          'Surat ini telah diproses dengan status: ${req.status.label}',
-                          style: AppTypography.cardTitle.copyWith(color: req.status.color),
-                        ),
+                      child: Column(
+                        children: [
+                          Text(
+                            'Surat ini telah diproses dengan status: ${req.status.label}',
+                            style: AppTypography.cardTitle.copyWith(color: req.status.color),
+                            textAlign: TextAlign.center,
+                          ),
+                          if (req.verifiedBy.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Diverifikasi oleh: ${req.verifiedBy}',
+                              style: AppTypography.smallHint.copyWith(
+                                color: req.status.color,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                          if (req.rejectionNote != null &&
+                              req.rejectionNote!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Alasan ditolak: ${req.rejectionNote}',
+                              style: AppTypography.smallHint.copyWith(
+                                color: AppColors.statusRejectedText,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ],

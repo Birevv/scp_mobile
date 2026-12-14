@@ -619,6 +619,7 @@ class LeaveRequest {
   final String studentName;
   final String nisn;
   final String className;
+  final String? studentPhone;
   final DateTime startDate;
   final DateTime endDate;
   final LeaveType type;
@@ -636,6 +637,7 @@ class LeaveRequest {
     required this.studentName,
     required this.nisn,
     required this.className,
+    this.studentPhone,
     required this.startDate,
     required this.endDate,
     required this.type,
@@ -655,6 +657,7 @@ class LeaveRequest {
     String? studentName,
     String? nisn,
     String? className,
+    String? studentPhone,
     LeaveStatus? status,
     String? rejectReason,
     String? verifiedBy,
@@ -666,6 +669,7 @@ class LeaveRequest {
       studentName: studentName ?? this.studentName,
       nisn: nisn ?? this.nisn,
       className: className ?? this.className,
+      studentPhone: studentPhone ?? this.studentPhone,
       startDate: startDate,
       endDate: endDate,
       type: type,
@@ -710,6 +714,7 @@ class LeaveRequest {
               studentMap?['classroom'] ??
               fallbackClass)
           .toString(),
+      studentPhone: (studentMap?['phone'] ?? json['student_phone'])?.toString(),
       startDate: DateTime.tryParse(
             (leaveInfoMap['start_date'] ?? json['start_date'] ?? '').toString(),
           ) ??
@@ -739,7 +744,8 @@ class LeaveRequest {
             (json['submitted_at'] ?? json['created_at'] ?? '').toString(),
           ) ??
           DateTime.now(),
-      verifiedBy: (json['verified_by'] ?? '').toString(),
+      verifiedBy:
+          (leaveInfoMap['verified_by'] ?? json['verified_by'] ?? '').toString(),
     );
   }
 }
