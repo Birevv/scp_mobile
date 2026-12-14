@@ -9,6 +9,7 @@ import '../../widgets/headers/header_with_gradient.dart';
 import '../../widgets/cards/on_demand_photo_card.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/cards/data_state_view.dart';
+import '../../widgets/navigation/list_pagination_bar.dart';
 
 class GuruJournalHistoryScreen extends StatefulWidget {
   final AppState state;
@@ -29,9 +30,11 @@ class GuruJournalHistoryScreen extends StatefulWidget {
 }
 
 class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
+  final ScrollController _scrollController = ScrollController();
   late final List<MonthPeriodOption> _monthOptions;
   late MonthPeriodOption _selectedPeriod;
   CycleType? _selectedCycle;
+  int _localPage = 1;
 
   @override
   void initState() {
@@ -44,30 +47,75 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _reloadJournals();
+      _reloadJournals(page: 1);
     });
   }
 
-  void _reloadJournals({MonthPeriodOption? period, CycleType? cycle}) {
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  void _reloadJournals({
+    MonthPeriodOption? period,
+    CycleType? cycle,
+    int page = 1,
+  }) {
     final targetCycle = cycle ?? _selectedCycle ?? widget.state.activeCycle;
     final targetPeriod = period ?? _selectedPeriod;
     widget.state.fetchTeacherJournalsData(
       cycle: targetCycle,
       month: targetPeriod.month,
       year: targetPeriod.year,
+      page: page,
+      perPage: kHistoryPageSize,
     );
   }
 
   void _onCycleSelected(CycleType cycle) {
     setState(() {
       _selectedCycle = cycle;
+      _localPage = 1;
     });
-    _reloadJournals(cycle: cycle);
+    _reloadJournals(cycle: cycle, page: 1);
+  }
+
+  void _onPageChanged(int targetPage, {required bool useServerPagination}) {
+    if (useServerPagination) {
+      _reloadJournals(page: targetPage);
+    } else {
+      setState(() => _localPage = targetPage);
+    }
+    _scrollToTop();
   }
 
   @override
   Widget build(BuildContext context) {
     final journals = widget.state.teachingJournals;
+    final useServerPagination = widget.state.teachingJournalsLastPage > 1;
+    final totalPages = useServerPagination
+        ? widget.state.teachingJournalsLastPage
+        : computeTotalPages(journals.length);
+    final currentPage = useServerPagination
+        ? clampPage(widget.state.teachingJournalsCurrentPage, totalPages)
+        : clampPage(_localPage, totalPages);
+    final totalItems = useServerPagination
+        ? widget.state.teachingJournalsTotal
+        : journals.length;
+    final visibleJournals = useServerPagination
+        ? journals
+        : paginateItems(journals, page: currentPage);
     final currentCycle = _selectedCycle ?? widget.state.activeCycle;
     final isCurrentSystemActive = currentCycle == widget.state.activeCycle;
 
@@ -92,12 +140,18 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
           Expanded(
             child: RefreshIndicator(
               color: AppColors.primaryIndigo,
-              onRefresh: () => widget.state.fetchTeacherJournalsData(
-                cycle: currentCycle,
-                month: _selectedPeriod.month,
-                year: _selectedPeriod.year,
-              ),
+              onRefresh: () {
+                setState(() => _localPage = 1);
+                return widget.state.fetchTeacherJournalsData(
+                  cycle: currentCycle,
+                  month: _selectedPeriod.month,
+                  year: _selectedPeriod.year,
+                  page: 1,
+                  perPage: kHistoryPageSize,
+                );
+              },
               child: SingleChildScrollView(
+                controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
@@ -283,8 +337,11 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
                                   .toList(),
                               onChanged: (val) {
                                 if (val != null && val != _selectedPeriod) {
-                                  setState(() => _selectedPeriod = val);
-                                  _reloadJournals(period: val);
+                                  setState(() {
+                                    _selectedPeriod = val;
+                                    _localPage = 1;
+                                  });
+                                  _reloadJournals(period: val, page: 1);
                                 }
                               },
                             ),
@@ -327,10 +384,10 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
                     ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: journals.length,
+                      itemCount: visibleJournals.length,
                       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
                       itemBuilder: (context, index) {
-                        final j = journals[index];
+                        final j = visibleJournals[index];
 
                         return SoftCard(
                           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -470,6 +527,16 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
                           ),
                         );
                       },
+                    ),
+                    ListPaginationBar(
+                      currentPage: currentPage,
+                      totalPages: totalPages,
+                      totalItems: totalItems,
+                      isLoading: widget.state.isLoadingJournals,
+                      onPageChanged: (page) => _onPageChanged(
+                        page,
+                        useServerPagination: useServerPagination,
+                      ),
                     ),
                   ],
 

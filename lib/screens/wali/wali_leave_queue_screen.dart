@@ -10,6 +10,7 @@ import '../../widgets/buttons/pill_button.dart';
 import '../../widgets/lists/leave_request_card.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/cards/data_state_view.dart';
+import '../../widgets/navigation/list_pagination_bar.dart';
 
 class WaliLeaveQueueScreen extends StatefulWidget {
   final AppState state;
@@ -28,10 +29,28 @@ class WaliLeaveQueueScreen extends StatefulWidget {
 }
 
 class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
+  final ScrollController _scrollController = ScrollController();
   String _activeTab = 'Menunggu';
   String _searchQuery = '';
+  int _currentPage = 1;
 
   final List<String> _tabs = ['Menunggu', 'Disetujui', 'Ditolak'];
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    }
+  }
 
   String _buildHeaderSubtitle() {
     final user = widget.state.currentUser;
@@ -85,6 +104,10 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
       return true;
     }).toList();
 
+    final totalPages = computeTotalPages(filtered.length);
+    final safePage = clampPage(_currentPage, totalPages);
+    final visibleRequests = paginateItems(filtered, page: safePage);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -105,8 +128,12 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
           Expanded(
             child: RefreshIndicator(
               color: AppColors.primaryIndigo,
-              onRefresh: () => widget.state.fetchHomeroomLeavesData(),
+              onRefresh: () {
+                setState(() => _currentPage = 1);
+                return widget.state.fetchHomeroomLeavesData();
+              },
               child: SingleChildScrollView(
+                controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
@@ -115,7 +142,10 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
                     // AppSearchBar
                     AppSearchBar(
                       hintText: 'Cari nama siswa, kelas, atau NISN...',
-                      onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                      onChanged: (val) => setState(() {
+                        _searchQuery = val.trim();
+                        _currentPage = 1;
+                      }),
                     ),
 
                   const SizedBox(height: AppSpacing.md),
@@ -148,7 +178,10 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
                                 : (tab == 'Disetujui'
                                     ? AppColors.successHadir
                                     : AppColors.errorAlpa),
-                            onPressed: () => setState(() => _activeTab = tab),
+                            onPressed: () => setState(() {
+                              _activeTab = tab;
+                              _currentPage = 1;
+                            }),
                           ),
                         );
                       }).toList(),
@@ -242,10 +275,10 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
                     ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: filtered.length,
+                      itemCount: visibleRequests.length,
                       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
                       itemBuilder: (context, index) {
-                        final req = filtered[index];
+                        final req = visibleRequests[index];
                         final durationDays =
                             req.endDate.difference(req.startDate).inDays + 1;
                         final dateStr =
@@ -266,6 +299,15 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
                           verifiedBy: req.verifiedBy.isNotEmpty ? req.verifiedBy : null,
                           onViewTap: () => widget.onSelectDetail(req),
                         );
+                      },
+                    ),
+                    ListPaginationBar(
+                      currentPage: safePage,
+                      totalPages: totalPages,
+                      totalItems: filtered.length,
+                      onPageChanged: (page) {
+                        setState(() => _currentPage = page);
+                        _scrollToTop();
                       },
                     ),
                   ],

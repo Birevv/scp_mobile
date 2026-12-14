@@ -10,6 +10,7 @@ import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/lists/leave_request_card.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/cards/data_state_view.dart';
+import '../../widgets/navigation/list_pagination_bar.dart';
 
 class SiswaLeaveStatusScreen extends StatefulWidget {
   final AppState state;
@@ -28,9 +29,27 @@ class SiswaLeaveStatusScreen extends StatefulWidget {
 }
 
 class _SiswaLeaveStatusScreenState extends State<SiswaLeaveStatusScreen> {
+  final ScrollController _scrollController = ScrollController();
   String _activeTab = 'Semua';
+  int _currentPage = 1;
 
   final List<String> _tabs = ['Semua', 'Menunggu', 'Disetujui', 'Ditolak'];
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    }
+  }
 
   void _confirmCancelRequest(BuildContext context, LeaveRequest req) {
     showDialog<void>(
@@ -96,6 +115,10 @@ class _SiswaLeaveStatusScreenState extends State<SiswaLeaveStatusScreen> {
       return true;
     }).toList();
 
+    final totalPages = computeTotalPages(filteredRequests.length);
+    final safePage = clampPage(_currentPage, totalPages);
+    final visibleRequests = paginateItems(filteredRequests, page: safePage);
+
     // Sesuai PRD Priority 1:
     // FAB hanya ditampilkan pada List State (ketika siswa sudah punya pengajuan)
     // Sembunyikan FAB pada Empty State, Loading, dan Error State
@@ -138,8 +161,12 @@ class _SiswaLeaveStatusScreenState extends State<SiswaLeaveStatusScreen> {
           Expanded(
             child: RefreshIndicator(
               color: AppColors.primaryIndigo,
-              onRefresh: () => widget.state.fetchStudentLeavesData(),
+              onRefresh: () {
+                setState(() => _currentPage = 1);
+                return widget.state.fetchStudentLeavesData();
+              },
               child: SingleChildScrollView(
+                controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
@@ -185,7 +212,10 @@ class _SiswaLeaveStatusScreenState extends State<SiswaLeaveStatusScreen> {
                               label: tab,
                               count: count > 0 ? '$count' : null,
                               isActive: isSelected,
-                              onPressed: () => setState(() => _activeTab = tab),
+                              onPressed: () => setState(() {
+                                _activeTab = tab;
+                                _currentPage = 1;
+                              }),
                             ),
                           );
                         }).toList(),
@@ -281,11 +311,11 @@ class _SiswaLeaveStatusScreenState extends State<SiswaLeaveStatusScreen> {
                       ListView.separated(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        itemCount: filteredRequests.length,
+                        itemCount: visibleRequests.length,
                       separatorBuilder: (_, _) =>
                           const SizedBox(height: AppSpacing.md),
                       itemBuilder: (context, index) {
-                        final req = filteredRequests[index];
+                        final req = visibleRequests[index];
                         final durationDays =
                             req.endDate.difference(req.startDate).inDays + 1;
                         final dateStr =
@@ -308,6 +338,15 @@ class _SiswaLeaveStatusScreenState extends State<SiswaLeaveStatusScreen> {
                               ? () => _confirmCancelRequest(context, req)
                               : null,
                         );
+                      },
+                    ),
+                    ListPaginationBar(
+                      currentPage: safePage,
+                      totalPages: totalPages,
+                      totalItems: filteredRequests.length,
+                      onPageChanged: (page) {
+                        setState(() => _currentPage = page);
+                        _scrollToTop();
                       },
                     ),
                   ],

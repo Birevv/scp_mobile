@@ -198,6 +198,20 @@ class AppState extends ChangeNotifier {
   String? _pklJournalsError;
   String? get pklJournalsError => _pklJournalsError;
 
+  int _pklJournalsCurrentPage = 1;
+  int get pklJournalsCurrentPage => _pklJournalsCurrentPage;
+  int _pklJournalsLastPage = 1;
+  int get pklJournalsLastPage => _pklJournalsLastPage;
+  int _pklJournalsTotal = 0;
+  int get pklJournalsTotal => _pklJournalsTotal;
+
+  int _teachingJournalsCurrentPage = 1;
+  int get teachingJournalsCurrentPage => _teachingJournalsCurrentPage;
+  int _teachingJournalsLastPage = 1;
+  int get teachingJournalsLastPage => _teachingJournalsLastPage;
+  int _teachingJournalsTotal = 0;
+  int get teachingJournalsTotal => _teachingJournalsTotal;
+
   // Per-feature loading and error states.
   bool _isLoadingDashboard = false;
   bool get isLoadingDashboard => _isLoadingDashboard;
@@ -739,6 +753,12 @@ class AppState extends ChangeNotifier {
     _kbmDisabledTitle = null;
     _pklJournals = [];
     _pklJournalsError = null;
+    _pklJournalsCurrentPage = 1;
+    _pklJournalsLastPage = 1;
+    _pklJournalsTotal = 0;
+    _teachingJournalsCurrentPage = 1;
+    _teachingJournalsLastPage = 1;
+    _teachingJournalsTotal = 0;
     _notifiedPklReminderKeys.clear();
     _pendingLeaveCount = 0;
     _todaySchedules = [];
@@ -926,7 +946,31 @@ class AppState extends ChangeNotifier {
     checkPklJournalReminder();
   }
 
-  Future<void> fetchStudentPklJournalsData({int? month, int? year}) async {
+  Map<String, int> _extractPaginationMeta(dynamic source, int fallbackCount) {
+    Map<String, dynamic>? meta;
+    if (source is Map<String, dynamic>) {
+      if (source['meta'] is Map<String, dynamic>) {
+        meta = source['meta'] as Map<String, dynamic>;
+      } else if (source['current_page'] != null || source['last_page'] != null) {
+        meta = source;
+      }
+    }
+    final currentPage = (meta?['current_page'] as num?)?.toInt() ?? 1;
+    final lastPage = (meta?['last_page'] as num?)?.toInt() ?? 1;
+    final total = (meta?['total'] as num?)?.toInt() ?? fallbackCount;
+    return {
+      'current_page': currentPage < 1 ? 1 : currentPage,
+      'last_page': lastPage < 1 ? 1 : lastPage,
+      'total': total < 0 ? fallbackCount : total,
+    };
+  }
+
+  Future<void> fetchStudentPklJournalsData({
+    int? month,
+    int? year,
+    int page = 1,
+    int perPage = 5,
+  }) async {
     _isLoadingPklJournals = true;
     _pklJournalsError = null;
     notifyListeners();
@@ -934,6 +978,8 @@ class AppState extends ChangeNotifier {
     final res = await _apiService.fetchStudentPklJournals(
       month: month,
       year: year,
+      page: page,
+      perPage: perPage,
     );
     if (!res.success) {
       _isLoadingPklJournals = false;
@@ -949,11 +995,19 @@ class AppState extends ChangeNotifier {
           map['pkl_status'] as Map<String, dynamic>,
         );
       }
-      final list = _extractList(map['journals']);
+      final journalsNode = map['journals'];
+      final list = _extractList(journalsNode);
       _pklJournals = list.map(PklJournal.fromJson).toList();
+      final meta = _extractPaginationMeta(journalsNode, _pklJournals.length);
+      _pklJournalsCurrentPage = meta['current_page']!;
+      _pklJournalsLastPage = meta['last_page']!;
+      _pklJournalsTotal = meta['total']!;
     } else {
       final list = _extractList(res.data);
       _pklJournals = list.map(PklJournal.fromJson).toList();
+      _pklJournalsCurrentPage = 1;
+      _pklJournalsLastPage = 1;
+      _pklJournalsTotal = _pklJournals.length;
     }
 
     _isLoadingPklJournals = false;
@@ -1562,6 +1616,8 @@ class AppState extends ChangeNotifier {
     int? month,
     int? year,
     CycleType? cycle,
+    int page = 1,
+    int perPage = 5,
   }) async {
     _isLoadingJournals = true;
     _journalsError = null;
@@ -1571,6 +1627,8 @@ class AppState extends ChangeNotifier {
       month: month,
       year: year,
       cycleType: cycle?.label,
+      page: page,
+      perPage: perPage,
     );
 
     if (!res.success) {
@@ -1589,6 +1647,10 @@ class AppState extends ChangeNotifier {
           ),
         )
         .toList();
+    final meta = _extractPaginationMeta(res.data, _teachingJournals.length);
+    _teachingJournalsCurrentPage = meta['current_page']!;
+    _teachingJournalsLastPage = meta['last_page']!;
+    _teachingJournalsTotal = meta['total']!;
 
     _isLoadingJournals = false;
     notifyListeners();

@@ -455,8 +455,12 @@ class ApiService {
     int? month,
     int? year,
     int page = 1,
+    int perPage = 100,
   }) {
-    final q = <String, String>{'page': page.toString()};
+    final q = <String, String>{
+      'page': page.toString(),
+      'per_page': perPage.toString(),
+    };
     if (month != null) q['month'] = month.toString();
     if (year != null) q['year'] = year.toString();
     return get('/student/attendance-history', query: q);
@@ -504,8 +508,12 @@ class ApiService {
     int? month,
     int? year,
     int page = 1,
+    int perPage = 5,
   }) {
-    final q = <String, String>{'page': page.toString()};
+    final q = <String, String>{
+      'page': page.toString(),
+      'per_page': perPage.toString(),
+    };
     if (month != null) q['month'] = month.toString();
     if (year != null) q['year'] = year.toString();
     return get('/student/pkl-journals', query: q);
@@ -623,8 +631,13 @@ class ApiService {
     int? month,
     int? year,
     String? cycleType,
+    int page = 1,
+    int perPage = 5,
   }) {
-    final q = <String, String>{};
+    final q = <String, String>{
+      'page': page.toString(),
+      'per_page': perPage.toString(),
+    };
     if (month != null) q['month'] = month.toString();
     if (year != null) q['year'] = year.toString();
     if (cycleType != null) q['cycle_type'] = cycleType;

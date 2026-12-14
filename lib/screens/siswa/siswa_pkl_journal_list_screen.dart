@@ -9,6 +9,7 @@ import '../../widgets/cards/data_state_view.dart';
 import '../../widgets/cards/on_demand_photo_card.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/headers/header_with_gradient.dart';
+import '../../widgets/navigation/list_pagination_bar.dart';
 
 class SiswaPklJournalListScreen extends StatefulWidget {
   final AppState state;
@@ -29,12 +30,46 @@ class SiswaPklJournalListScreen extends StatefulWidget {
 }
 
 class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
+  final ScrollController _scrollController = ScrollController();
+  int _localPage = 1;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      widget.state.fetchStudentPklJournalsData();
+      widget.state.fetchStudentPklJournalsData(
+        page: 1,
+        perPage: kHistoryPageSize,
+      );
     });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  void _onPageChanged(int targetPage, {required bool useServerPagination}) {
+    if (useServerPagination) {
+      widget.state.fetchStudentPklJournalsData(
+        page: targetPage,
+        perPage: kHistoryPageSize,
+      );
+    } else {
+      setState(() => _localPage = targetPage);
+    }
+    _scrollToTop();
   }
 
   Color _statusColor(String status) {
@@ -68,6 +103,19 @@ class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
     final state = widget.state;
     final pkl = state.pklStatus;
     final journals = state.pklJournals;
+    final useServerPagination = state.pklJournalsLastPage > 1;
+    final totalPages = useServerPagination
+        ? state.pklJournalsLastPage
+        : computeTotalPages(journals.length);
+    final currentPage = useServerPagination
+        ? clampPage(state.pklJournalsCurrentPage, totalPages)
+        : clampPage(_localPage, totalPages);
+    final totalItems = useServerPagination
+        ? state.pklJournalsTotal
+        : journals.length;
+    final visibleJournals = useServerPagination
+        ? journals
+        : paginateItems(journals, page: currentPage);
     final canCreate = pkl.isActive && (pkl.canFillToday || pkl.hasUnfilledYesterday);
 
     return Scaffold(
@@ -75,12 +123,17 @@ class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
       body: RefreshIndicator(
         color: AppColors.primaryIndigo,
         onRefresh: () async {
+          setState(() => _localPage = 1);
           await Future.wait([
             state.fetchStudentDashboardData(),
-            state.fetchStudentPklJournalsData(),
+            state.fetchStudentPklJournalsData(
+              page: 1,
+              perPage: kHistoryPageSize,
+            ),
           ]);
         },
         child: SingleChildScrollView(
+          controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,8 +308,8 @@ class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
                           ),
                         ),
                       )
-                    else
-                      ...journals.map((item) {
+                    else ...[
+                      ...visibleJournals.map((item) {
                         final color = _statusColor(item.status);
                         final bg = _statusBg(item.status);
                         final resolvedPhotoUrl =
@@ -394,6 +447,17 @@ class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
                           ),
                         );
                       }),
+                      ListPaginationBar(
+                        currentPage: currentPage,
+                        totalPages: totalPages,
+                        totalItems: totalItems,
+                        isLoading: state.isLoadingPklJournals,
+                        onPageChanged: (page) => _onPageChanged(
+                          page,
+                          useServerPagination: useServerPagination,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.xl),
                   ],
                 ),

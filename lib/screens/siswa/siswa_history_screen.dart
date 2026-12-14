@@ -9,6 +9,7 @@ import '../../widgets/headers/scp_page_header.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/cards/data_state_view.dart';
 import '../../widgets/buttons/pill_button.dart';
+import '../../widgets/navigation/list_pagination_bar.dart';
 
 class SiswaHistoryScreen extends StatefulWidget {
   final AppState state;
@@ -27,9 +28,11 @@ class SiswaHistoryScreen extends StatefulWidget {
 }
 
 class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
+  final ScrollController _scrollController = ScrollController();
   late final List<MonthPeriodOption> _monthOptions;
   late MonthPeriodOption _selectedPeriod;
   String _selectedFilterStatus = 'Semua';
+  int _currentPage = 1;
 
   final List<String> _filterStatuses = ['Semua', 'Hadir', 'Izin', 'Sakit', 'Alpa'];
 
@@ -48,6 +51,22 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
     });
   }
 
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
   void _reloadHistory({MonthPeriodOption? period}) {
     final targetPeriod = period ?? _selectedPeriod;
     widget.state.fetchStudentHistoryData(
@@ -58,7 +77,10 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
 
   void _onMonthChanged(MonthPeriodOption? val) {
     if (val == null || val == _selectedPeriod) return;
-    setState(() => _selectedPeriod = val);
+    setState(() {
+      _selectedPeriod = val;
+      _currentPage = 1;
+    });
     _reloadHistory(period: val);
   }
 
@@ -71,6 +93,10 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
       if (_selectedFilterStatus == 'Semua') return true;
       return item.status.label.toLowerCase() == _selectedFilterStatus.toLowerCase();
     }).toList();
+
+    final totalPages = computeTotalPages(filtered.length);
+    final safePage = clampPage(_currentPage, totalPages);
+    final visibleHistory = paginateItems(filtered, page: safePage);
 
     int hadir = allHistory.where((h) => h.status == AttendanceStatus.hadir).length;
     int izin = allHistory.where((h) => h.status == AttendanceStatus.izin).length;
@@ -100,11 +126,15 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
           Expanded(
             child: RefreshIndicator(
               color: AppColors.primaryIndigo,
-              onRefresh: () => widget.state.fetchStudentHistoryData(
-                month: _selectedPeriod.month,
-                year: _selectedPeriod.year,
-              ),
+              onRefresh: () {
+                setState(() => _currentPage = 1);
+                return widget.state.fetchStudentHistoryData(
+                  month: _selectedPeriod.month,
+                  year: _selectedPeriod.year,
+                );
+              },
               child: SingleChildScrollView(
+                controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
@@ -183,7 +213,10 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
                           child: PillButton(
                             label: s,
                             isActive: _selectedFilterStatus == s,
-                            onPressed: () => setState(() => _selectedFilterStatus = s),
+                            onPressed: () => setState(() {
+                              _selectedFilterStatus = s;
+                              _currentPage = 1;
+                            }),
                           ),
                         );
                       }).toList(),
@@ -222,10 +255,10 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
                     ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: filtered.length,
+                      itemCount: visibleHistory.length,
                       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
                       itemBuilder: (context, index) {
-                        final item = filtered[index];
+                        final item = visibleHistory[index];
 
                         return SoftCard(
                           padding: const EdgeInsets.all(AppSpacing.md),
@@ -324,6 +357,15 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
                             ],
                           ),
                         );
+                      },
+                    ),
+                    ListPaginationBar(
+                      currentPage: safePage,
+                      totalPages: totalPages,
+                      totalItems: filtered.length,
+                      onPageChanged: (page) {
+                        setState(() => _currentPage = page);
+                        _scrollToTop();
                       },
                     ),
                   ],
