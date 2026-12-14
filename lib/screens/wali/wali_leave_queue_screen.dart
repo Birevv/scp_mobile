@@ -9,6 +9,7 @@ import '../../widgets/inputs/search_bar.dart';
 import '../../widgets/buttons/pill_button.dart';
 import '../../widgets/lists/leave_request_card.dart';
 import '../../widgets/cards/soft_card.dart';
+import '../../widgets/cards/data_state_view.dart';
 
 class WaliLeaveQueueScreen extends StatefulWidget {
   final AppState state;
@@ -32,6 +33,35 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
 
   final List<String> _tabs = ['Menunggu', 'Disetujui', 'Ditolak'];
 
+  String _buildHeaderSubtitle() {
+    final user = widget.state.currentUser;
+    final assigned = widget.state.assignedClassrooms;
+    final summaryClass = widget.state.homeroomSummary.classroomName.trim();
+    final userClass = user.className.trim();
+
+    if (user.role == UserRole.guruBk) {
+      if (assigned.length > 1) {
+        return 'Guru BK • ${assigned.length} Kelas Binaan';
+      }
+      if (assigned.length == 1) {
+        return 'Guru BK • ${assigned.first.name}';
+      }
+      if (summaryClass.isNotEmpty && summaryClass != '-') {
+        return 'Guru BK • $summaryClass';
+      }
+      return 'Guru BK • Antrean Surat';
+    }
+
+    final resolvedClass = (summaryClass.isNotEmpty && summaryClass != '-')
+        ? summaryClass
+        : ((userClass.isNotEmpty && userClass != '-') ? userClass : '');
+
+    if (resolvedClass.isNotEmpty) {
+      return 'Wali Kelas $resolvedClass • Antrean Surat';
+    }
+    return 'Wali Kelas • Antrean Surat';
+  }
+
   @override
   Widget build(BuildContext context) {
     final allRequests = widget.state.leaveRequests;
@@ -48,7 +78,8 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
         final q = _searchQuery.toLowerCase();
         final nameMatches = req.studentName.toLowerCase().contains(q);
         final nisnMatches = req.nisn.toLowerCase().contains(q);
-        return nameMatches || nisnMatches;
+        final classMatches = req.className.toLowerCase().contains(q);
+        return nameMatches || nisnMatches || classMatches;
       }
 
       return true;
@@ -61,7 +92,7 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
           // Header with Gradient
           HeaderWithGradient(
             userName: 'Verifikasi Izin Siswa',
-            userSubtitle: 'Wali Kelas XII RPL 1 • Antrean Surat',
+            userSubtitle: _buildHeaderSubtitle(),
             leading: widget.onBack != null
                 ? IconButton(
                     tooltip: 'Kembali',
@@ -72,16 +103,20 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
           ),
 
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // AppSearchBar
-                  AppSearchBar(
-                    hintText: 'Cari nama siswa atau NISN...',
-                    onChanged: (val) => setState(() => _searchQuery = val.trim()),
-                  ),
+            child: RefreshIndicator(
+              color: AppColors.primaryIndigo,
+              onRefresh: () => widget.state.fetchHomeroomLeavesData(),
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // AppSearchBar
+                    AppSearchBar(
+                      hintText: 'Cari nama siswa, kelas, atau NISN...',
+                      onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                    ),
 
                   const SizedBox(height: AppSpacing.md),
 
@@ -126,7 +161,15 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Antrean $_activeTab', style: AppTypography.sectionTitle),
+                      Expanded(
+                        child: Text(
+                          'Antrean $_activeTab',
+                          style: AppTypography.sectionTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Text(
                         '${filtered.length} Pengajuan',
                         style: AppTypography.smallHint.copyWith(
@@ -137,11 +180,29 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  if (filtered.isEmpty) ...[
+                  if (widget.state.isLoadingLeaves && allRequests.isEmpty) ...[
+                    const DataLoadingCard(
+                      message: 'Memuat daftar pengajuan izin siswa...',
+                    ),
+                  ] else if (widget.state.leavesError != null && allRequests.isEmpty) ...[
+                    DataErrorCard(
+                      title: 'Gagal Memuat Pengajuan Izin',
+                      message: widget.state.leavesError!,
+                      onRetry: () => widget.state.fetchHomeroomLeavesData(),
+                    ),
+                  ] else if (filtered.isEmpty) ...[
+                    if (widget.state.leavesError != null) ...[
+                      DataErrorCard(
+                        title: 'Gagal Memperbarui Data',
+                        message: widget.state.leavesError!,
+                        onRetry: () => widget.state.fetchHomeroomLeavesData(),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
                     SoftCard(
                       child: Center(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 40),
+                          padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
                           child: Column(
                             children: [
                               const Icon(
@@ -158,8 +219,11 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Tidak ditemukan surat izin berstatus $_activeTab.',
+                                _searchQuery.isNotEmpty
+                                    ? 'Tidak ditemukan surat izin yang cocok dengan "$_searchQuery".'
+                                    : 'Tidak ditemukan surat izin berstatus $_activeTab.',
                                 style: AppTypography.smallHint,
+                                textAlign: TextAlign.center,
                               ),
                             ],
                           ),
@@ -167,6 +231,14 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
                       ),
                     ),
                   ] else ...[
+                    if (widget.state.leavesError != null) ...[
+                      DataErrorCard(
+                        title: 'Gagal Memperbarui Data',
+                        message: widget.state.leavesError!,
+                        onRetry: () => widget.state.fetchHomeroomLeavesData(),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
                     ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -178,10 +250,13 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
                             req.endDate.difference(req.startDate).inDays + 1;
                         final dateStr =
                             '${req.startDate.day} ${_getMonthName(req.startDate.month)} - ${req.endDate.day} ${_getMonthName(req.endDate.month)} ${req.startDate.year} ($durationDays Hari)';
+                        final metaLabel = (req.className.isNotEmpty && req.className != '-')
+                            ? '${req.className} • NISN. ${req.nisn}'
+                            : 'NISN. ${req.nisn}';
 
                         return LeaveRequestCard(
                           studentName: req.studentName,
-                          nisn: 'NISN. ${req.nisn}',
+                          nisn: metaLabel,
                           leaveType: req.type.label,
                           dateRange: dateStr,
                           leaveTime: req.leaveTime,
@@ -199,6 +274,7 @@ class _WaliLeaveQueueScreenState extends State<WaliLeaveQueueScreen> {
                 ],
               ),
             ),
+          ),
           ),
         ],
       ),
