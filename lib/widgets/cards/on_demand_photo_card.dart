@@ -42,19 +42,20 @@ class _OnDemandPhotoCardState extends State<OnDemandPhotoCard> {
       _errorMessage = null;
     });
 
-    final bytes = await widget.apiService.downloadMediaBytes(widget.rawPhotoUrl);
+    final result = await widget.apiService.downloadMedia(widget.rawPhotoUrl);
     if (!mounted) return;
 
-    if (bytes == null) {
+    if (!result.isSuccess) {
       setState(() {
         _isDownloading = false;
-        _errorMessage = 'Foto tidak dapat diunduh dari server.';
+        _errorMessage =
+            result.errorMessage ?? 'Foto tidak dapat diunduh dari server.';
       });
       return;
     }
 
     setState(() {
-      _downloadedBytes = bytes;
+      _downloadedBytes = result.bytes;
       _isDownloading = false;
       _isVisible = true;
     });

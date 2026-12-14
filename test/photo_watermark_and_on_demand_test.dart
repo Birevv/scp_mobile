@@ -110,4 +110,104 @@ void main() {
     expect(downloadRequests, 1);
     expect(find.byType(Image), findsOneWidget);
   });
+
+  test(
+    'ApiService.resolveMediaUrl upgrades http to https for same backend host',
+    () {
+      final apiService = ApiService(baseUrl: 'https://progreskelas.my.id/api');
+
+      expect(
+        apiService.resolveMediaUrl(
+          'http://progreskelas.my.id/storage/pkl_journal_photos/foto.jpg',
+        ),
+        'https://progreskelas.my.id/storage/pkl_journal_photos/foto.jpg',
+      );
+    },
+  );
+
+  test(
+    'ApiService.downloadMedia uses authenticated /api/media endpoint first and falls back on 404',
+    () async {
+      final requestedUrls = <String>[];
+      final authHeaders = <String?>[];
+      final samplePng = _createSamplePngBytes();
+
+      final mockClient = MockClient((request) async {
+        requestedUrls.add(request.url.toString());
+        authHeaders.add(request.headers['Authorization']);
+        if (request.url.path == '/api/media/pkl_journal_photos/test.jpg') {
+          return http.Response.bytes(
+            samplePng,
+            200,
+            headers: {'content-type': 'image/png'},
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final apiService = ApiService(
+        baseUrl: 'https://progreskelas.my.id/api',
+        client: mockClient,
+      );
+      apiService.setAuthToken('sanctum-token-xyz');
+
+      final res = await apiService.downloadMedia(
+        'https://progreskelas.my.id/storage/pkl_journal_photos/test.jpg',
+      );
+
+      expect(res.isSuccess, isTrue);
+      expect(requestedUrls, [
+        'https://progreskelas.my.id/api/media/pkl_journal_photos/test.jpg',
+      ]);
+      expect(authHeaders, ['Bearer sanctum-token-xyz']);
+    },
+  );
+
+  test(
+    'ApiService.downloadMedia rejects HTML 200 responses and falls back cleanly',
+    () async {
+      final requestedUrls = <String>[];
+      final samplePng = _createSamplePngBytes();
+
+      final mockClient = MockClient((request) async {
+        requestedUrls.add(request.url.toString());
+        if (request.url.path.startsWith('/api/media/')) {
+          return http.Response('Not Found', 404);
+        }
+        if (request.url.path == '/storage/pkl_journal_photos/fallback.jpg') {
+          return http.Response.bytes(
+            samplePng,
+            200,
+            headers: {'content-type': 'image/png'},
+          );
+        }
+        return http.Response(
+          '<html><body>Error</body></html>',
+          200,
+          headers: {'content-type': 'text/html; charset=utf-8'},
+        );
+      });
+
+      final apiService = ApiService(
+        baseUrl: 'https://progreskelas.my.id/api',
+        client: mockClient,
+      );
+      apiService.setAuthToken('sanctum-token-xyz');
+
+      final fallbackRes = await apiService.downloadMedia(
+        '/storage/pkl_journal_photos/fallback.jpg',
+      );
+      expect(fallbackRes.isSuccess, isTrue);
+      expect(requestedUrls, [
+        'https://progreskelas.my.id/api/media/pkl_journal_photos/fallback.jpg',
+        'https://progreskelas.my.id/storage/pkl_journal_photos/fallback.jpg',
+      ]);
+
+      final htmlRes = await apiService.downloadMedia(
+        '/storage/pkl_journal_photos/html_error.jpg',
+      );
+      expect(htmlRes.isSuccess, isFalse);
+      expect(htmlRes.bytes, isNull);
+    },
+  );
 }

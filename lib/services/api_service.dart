@@ -24,6 +24,20 @@ class ApiResponse {
   bool get isUnauthorized => statusCode == 401;
 }
 
+class MediaDownloadResult {
+  final Uint8List? bytes;
+  final int? statusCode;
+  final String? errorMessage;
+
+  const MediaDownloadResult({
+    this.bytes,
+    this.statusCode,
+    this.errorMessage,
+  });
+
+  bool get isSuccess => bytes != null && bytes!.isNotEmpty;
+}
+
 /// HTTP client integrated with the Laravel Sanctum REST API (`/api/*`).
 ///
 /// Matches the contracts defined in `SCP_SMK/routes/api.php` and `ApiResponser`.
@@ -72,6 +86,13 @@ class ApiService {
             ? mediaUri.path
             : '/${mediaUri.path}';
         return '$origin$cleanPath';
+      }
+      if (mediaUri != null &&
+          baseUri != null &&
+          mediaUri.scheme == 'http' &&
+          baseUri.scheme == 'https' &&
+          mediaUri.host.toLowerCase() == baseUri.host.toLowerCase()) {
+        return mediaUri.replace(scheme: 'https').toString();
       }
       return trimmed;
     }
@@ -767,22 +788,151 @@ class ApiService {
     }
   }
 
-  /// Downloads raw image bytes on demand when the user requests a photo.
-  Future<Uint8List?> downloadMediaBytes(String rawUrl) async {
-    final resolved = resolveMediaUrl(rawUrl);
-    if (resolved == null) return null;
-    try {
-      final response = await _client
-          .get(Uri.parse(resolved), headers: {'Accept': 'image/*,*/*'})
-          .timeout(const Duration(seconds: 15));
-      if (response.statusCode >= 200 &&
-          response.statusCode < 300 &&
-          response.bodyBytes.isNotEmpty) {
-        return response.bodyBytes;
-      }
-      return null;
-    } catch (_) {
+  String? _buildAuthenticatedMediaUrl(String resolvedUrl) {
+    final mediaUri = Uri.tryParse(resolvedUrl);
+    final baseUri = Uri.tryParse(_baseUrl);
+    if (mediaUri == null || baseUri == null || baseUri.host.isEmpty) {
       return null;
     }
+    if (mediaUri.host.toLowerCase() != baseUri.host.toLowerCase()) {
+      return null;
+    }
+    final normalizedPath = mediaUri.path;
+    final apiMediaPrefix = '${baseUri.path.replaceFirst(RegExp(r'/$'), '')}/media/';
+    if (normalizedPath.startsWith(apiMediaPrefix) ||
+        normalizedPath.startsWith('/api/media/')) {
+      return resolvedUrl;
+    }
+    if (normalizedPath.startsWith('/storage/')) {
+      final relative = normalizedPath.substring('/storage/'.length);
+      if (relative.isNotEmpty) {
+        return '$_baseUrl/media/$relative';
+      }
+    }
+    return null;
+  }
+
+  bool _isValidMediaResponse(http.Response response) {
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        response.bodyBytes.isEmpty) {
+      return false;
+    }
+    final contentType = (response.headers['content-type'] ?? '').toLowerCase();
+    if (contentType.startsWith('text/html') ||
+        contentType.startsWith('application/json') ||
+        contentType.startsWith('text/plain')) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Downloads raw media bytes with detailed status/error feedback.
+  ///
+  /// Prefers the authenticated `/api/media/{path}` endpoint (CORS-enabled and
+  /// independent of public/storage symlinks) and falls back to the direct URL.
+  Future<MediaDownloadResult> downloadMedia(String rawUrl) async {
+    final resolved = resolveMediaUrl(rawUrl);
+    if (resolved == null) {
+      return const MediaDownloadResult(
+        errorMessage: 'URL foto tidak valid.',
+      );
+    }
+
+    int? lastStatusCode;
+
+    if (hasToken) {
+      final authMediaUrl = _buildAuthenticatedMediaUrl(resolved);
+      if (authMediaUrl != null) {
+        try {
+          final authResponse = await _client
+              .get(
+                Uri.parse(authMediaUrl),
+                headers: {
+                  'Accept': 'image/*,application/pdf,*/*',
+                  'Authorization': 'Bearer $_authToken',
+                },
+              )
+              .timeout(const Duration(seconds: 20));
+          lastStatusCode = authResponse.statusCode;
+
+          if (_isValidMediaResponse(authResponse)) {
+            return MediaDownloadResult(
+              bytes: authResponse.bodyBytes,
+              statusCode: authResponse.statusCode,
+            );
+          }
+
+          if (authResponse.statusCode == 401) {
+            onUnauthorized?.call();
+            return const MediaDownloadResult(
+              statusCode: 401,
+              errorMessage: 'Sesi berakhir. Silakan login ulang.',
+            );
+          }
+
+          if (authResponse.statusCode == 403) {
+            return const MediaDownloadResult(
+              statusCode: 403,
+              errorMessage: 'Anda tidak memiliki izin melihat foto ini.',
+            );
+          }
+        } catch (_) {
+          // Fall through to direct media URL fallback below.
+        }
+      }
+    }
+
+    try {
+      final headers = <String, String>{'Accept': 'image/*,application/pdf,*/*'};
+      if (hasToken && resolved.contains('/api/media/')) {
+        headers['Authorization'] = 'Bearer $_authToken';
+      }
+      final response = await _client
+          .get(Uri.parse(resolved), headers: headers)
+          .timeout(const Duration(seconds: 20));
+      lastStatusCode = response.statusCode;
+
+      if (_isValidMediaResponse(response)) {
+        return MediaDownloadResult(
+          bytes: response.bodyBytes,
+          statusCode: response.statusCode,
+        );
+      }
+
+      if (response.statusCode == 404) {
+        return const MediaDownloadResult(
+          statusCode: 404,
+          errorMessage: 'File foto tidak ditemukan di server.',
+        );
+      }
+
+      if (response.statusCode == 403) {
+        return const MediaDownloadResult(
+          statusCode: 403,
+          errorMessage: 'Akses foto ditolak oleh server.',
+        );
+      }
+
+      return MediaDownloadResult(
+        statusCode: lastStatusCode,
+        errorMessage: 'Foto tidak dapat diunduh dari server.',
+      );
+    } on TimeoutException {
+      return const MediaDownloadResult(
+        errorMessage: 'Waktu unduh foto habis. Periksa koneksi internet Anda.',
+      );
+    } catch (_) {
+      return MediaDownloadResult(
+        statusCode: lastStatusCode,
+        errorMessage: 'Foto tidak dapat diunduh dari server.',
+      );
+    }
+  }
+
+  /// Downloads raw image bytes on demand when the user requests a photo.
+  Future<Uint8List?> downloadMediaBytes(String rawUrl) async {
+    final result = await downloadMedia(rawUrl);
+    return result.bytes;
   }
 }
