@@ -1229,6 +1229,7 @@ class AppState extends ChangeNotifier {
       await Future.wait([
         fetchStudentLeavesData(),
         fetchStudentDashboardData(),
+        if (_pklStatus.isActive) fetchStudentPklJournalsData(),
       ]);
     }
     return res;
@@ -1241,7 +1242,10 @@ class AppState extends ChangeNotifier {
       _pendingLeaveCount =
           _leaveRequests.where((r) => r.status == LeaveStatus.pending).length;
       notifyListeners();
-      await fetchStudentDashboardData();
+      await Future.wait([
+        fetchStudentDashboardData(),
+        if (_pklStatus.isActive) fetchStudentPklJournalsData(),
+      ]);
     }
     return res;
   }
