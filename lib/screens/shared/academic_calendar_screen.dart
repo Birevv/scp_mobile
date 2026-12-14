@@ -646,9 +646,15 @@ class _AcademicCalendarScreenState extends State<AcademicCalendarScreen> {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      event.isHoliday ? '• Libur Resmi Sekolah' : '• Kegiatan Non-KBM Normal',
+                      event.isHoliday
+                          ? '• Libur Resmi Sekolah'
+                          : event.isPkl
+                              ? '• KBM di Tempat PKL'
+                              : '• Kegiatan Non-KBM Normal',
                       style: AppTypography.microBadge.copyWith(
-                        color: AppColors.warningSakit,
+                        color: event.isPkl
+                            ? AppColors.primaryIndigo
+                            : AppColors.statusPendingText,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

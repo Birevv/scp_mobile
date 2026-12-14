@@ -146,5 +146,81 @@ void main() {
 
       expect(tapped, isTrue);
     });
+
+    testWidgets(
+        'Scenario D: When PKL event is active with workplace name, shows workplace instead of Non-KBM',
+        (WidgetTester tester) async {
+      const pklEvent = AcademicEventInfo(
+        id: 301,
+        title: 'Penerjunan siswa PKL',
+        category: 'pkl',
+        categoryLabel: 'Praktik Kerja Lapangan (PKL)',
+        isHoliday: false,
+        disableKbm: true,
+        isConfigured: true,
+        statusLabel: 'Non-KBM',
+      );
+      const pklStatus = PklStatus(
+        isActive: true,
+        isPklToday: true,
+        lastWorkplaceName: 'PT Gamatechno Indonesia',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: TodayInfoCard(
+              formattedDate: 'Senin, 14 Desember 2026',
+              todayEvent: pklEvent,
+              activeCycle: CycleType.putaran1,
+              pklStatus: pklStatus,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Praktik Kerja Lapangan'), findsOneWidget);
+      expect(find.text('Praktik Kerja Lapangan (PKL)'), findsNothing);
+      expect(find.text('PT Gamatechno Indonesia'), findsOneWidget);
+      expect(find.text('KBM di Tempat PKL'), findsOneWidget);
+      expect(find.text('Non-KBM'), findsNothing);
+      expect(find.text('Kegiatan Non-KBM'), findsNothing);
+    });
+
+    testWidgets(
+        'Scenario E: When PKL event is active without workplace name, shows PKL Aktif instead of Non-KBM',
+        (WidgetTester tester) async {
+      const pklEvent = AcademicEventInfo(
+        id: 302,
+        title: 'Penerjunan siswa PKL',
+        category: 'pkl',
+        categoryLabel: 'Praktik Kerja Lapangan (PKL)',
+        isHoliday: false,
+        disableKbm: true,
+        isConfigured: true,
+        statusLabel: 'Non-KBM',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: TodayInfoCard(
+              formattedDate: 'Senin, 14 Desember 2026',
+              todayEvent: pklEvent,
+              activeCycle: CycleType.putaran1,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('PKL Aktif'), findsOneWidget);
+      expect(find.text('KBM di Tempat PKL'), findsOneWidget);
+      expect(find.text('Non-KBM'), findsNothing);
+      expect(find.text('Kegiatan Non-KBM'), findsNothing);
+    });
   });
 }

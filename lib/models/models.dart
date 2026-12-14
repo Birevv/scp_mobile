@@ -159,6 +159,17 @@ class AcademicEventInfo {
     this.statusLabel,
   });
 
+  /// Whether this academic event represents a PKL period.
+  bool get isPkl {
+    if (category.trim().toLowerCase() == 'pkl') return true;
+    final upperLabel = categoryLabel.toUpperCase();
+    final upperTitle = title.toUpperCase();
+    return upperLabel.contains('PKL') ||
+        upperLabel.contains('PRAKTIK KERJA LAPANGAN') ||
+        upperTitle.contains('PKL') ||
+        upperTitle.contains('PRAKTIK KERJA LAPANGAN');
+  }
+
   factory AcademicEventInfo.unconfigured() {
     return const AcademicEventInfo(
       title: 'Informasi kalender belum tersedia.',

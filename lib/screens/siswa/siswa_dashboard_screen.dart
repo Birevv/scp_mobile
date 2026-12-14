@@ -201,6 +201,7 @@ class _SiswaDashboardScreenState extends State<SiswaDashboardScreen> {
                       activeCycle: state.activeCycle,
                       calendarEvents: state.calendarEvents,
                       upcomingEvent: state.upcomingEvent,
+                      pklStatus: state.pklStatus,
                       onTapCalendarStatus: () => onNavigate('academic_calendar'),
                     ),
 
@@ -421,13 +422,20 @@ class _SiswaDashboardScreenState extends State<SiswaDashboardScreen> {
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
-                              'Jadwal Pelajaran Hari Ini Dinonaktifkan (${state.kbmDisabledBadgeLabel ?? 'Non-KBM'})',
+                              'Jadwal Pelajaran Hari Ini Dinonaktifkan (${state.kbmDisabledBadgeLabel ?? ((state.pklStatus.isPklToday || state.todayEvent.isPkl) ? 'Sedang PKL' : 'Non-KBM')})',
                               style: AppTypography.cardTitle,
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${state.kbmDisabledTitle ?? 'Agenda sekolah'} sedang berlangsung, sehingga KBM reguler di kelas dinonaktifkan.',
+                              (state.pklStatus.isPklToday || state.todayEvent.isPkl)
+                                  ? (state.pklStatus.lastWorkplaceName != null &&
+                                          state.pklStatus.lastWorkplaceName!
+                                              .trim()
+                                              .isNotEmpty
+                                      ? 'KBM reguler di kelas digantikan dengan kegiatan PKL di ${state.pklStatus.lastWorkplaceName!.trim()}.'
+                                      : 'KBM reguler di kelas digantikan dengan kegiatan PKL di tempat PKL masing-masing.')
+                                  : '${state.kbmDisabledTitle ?? 'Agenda sekolah'} sedang berlangsung, sehingga KBM reguler di kelas dinonaktifkan.',
                               style: AppTypography.smallHint,
                               textAlign: TextAlign.center,
                             ),

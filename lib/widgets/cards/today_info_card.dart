@@ -6,18 +6,18 @@ import '../../constants/app_colors.dart';
 import '../../constants/app_spacing.dart';
 import '../../models/models.dart';
 
-/// TodayInfoCard - Dual Widget Layar Beranda SCP
-/// Sisi Kiri: Jam Digital Real-time (WIB / Waktu Lokal) dengan tema gelap modern & indikator siang/malam.
-/// Sisi Kanan: Status Event Sekolah:
-/// - Jika ada event sedang berlangsung hari ini (misal UKK): menampilkan status event UKK aktif.
-/// - Jika tidak ada event hari ini: menampilkan hitung mundur (countdown) ke event terdekat (misal Ujian Sekolah).
-/// - Jika belum dikonfigurasi: menampilkan status kalender jujur tanpa manipulasi.
+/// Dual dashboard card showing the real-time WIB clock and today's agenda status.
+///
+/// The left card renders a live digital clock, while the right card shows the
+/// active school event (including PKL workplace status), a countdown to the
+/// next scheduled event, or an unconfigured calendar notice.
 class TodayInfoCard extends StatefulWidget {
   final String formattedDate;
   final AcademicEventInfo todayEvent;
   final CycleType activeCycle;
   final List<AcademicEventInfo>? calendarEvents;
   final AcademicEventInfo? upcomingEvent;
+  final PklStatus? pklStatus;
   final VoidCallback? onTapCalendarStatus;
   final String locationName;
 
@@ -28,6 +28,7 @@ class TodayInfoCard extends StatefulWidget {
     required this.activeCycle,
     this.calendarEvents,
     this.upcomingEvent,
+    this.pklStatus,
     this.onTapCalendarStatus,
     this.locationName = 'Yogyakarta',
   });
@@ -382,7 +383,7 @@ class _TodayInfoCardState extends State<TodayInfoCard> {
             style: GoogleFonts.plusJakartaSans(
               fontSize: 9.5,
               fontWeight: FontWeight.w500,
-              color: const Color(0xFF94A3B8),
+              color: const Color(0xFFCBD5E1),
             ),
           ),
         ],
@@ -398,36 +399,53 @@ class _TodayInfoCardState extends State<TodayInfoCard> {
     final upcomingEvent = _resolvedUpcomingEvent;
     final daysUntil = _daysUntilUpcoming;
 
-    // Menentukan Status Tampilan
     final String categoryText;
     final String titleText;
     final String bigDisplayText;
     final String captionText;
     final IconData statusIcon;
+    bool useMultiLineHeadline = false;
 
     if (_isOngoingEvent && ongoingEvent != null) {
-      // 1. EVENT SEDANG BERLANGSUNG HARI INI (MISAL: UKK, Ujian, Libur)
-      categoryText = ongoingEvent.categoryLabel.isNotEmpty
+      final rawCategory = ongoingEvent.categoryLabel.isNotEmpty
           ? ongoingEvent.categoryLabel
           : 'Event Aktif';
+      categoryText = ongoingEvent.isPkl
+          ? rawCategory.replaceAll(RegExp(r'\s*\(PKL\)', caseSensitive: false), '').trim()
+          : rawCategory;
       titleText = ongoingEvent.title;
-      statusIcon = Icons.wb_sunny_rounded;
 
-      // Jika judul mengandung "UKK", prioritaskan teks UKK besar
-      if (titleText.toUpperCase().contains('UKK')) {
-        bigDisplayText = 'UKK';
-      } else if (ongoingEvent.statusLabel != null && ongoingEvent.statusLabel!.isNotEmpty) {
-        bigDisplayText = ongoingEvent.statusLabel!;
-      } else if (ongoingEvent.isHoliday) {
-        bigDisplayText = 'Hari Libur';
-      } else if (ongoingEvent.disableKbm) {
-        bigDisplayText = 'Non-KBM';
+      if (ongoingEvent.isPkl) {
+        statusIcon = Icons.work_rounded;
+        final workplace = widget.pklStatus?.lastWorkplaceName?.trim();
+        final hasWorkplace = workplace != null && workplace.isNotEmpty;
+        if (hasWorkplace) {
+          bigDisplayText = workplace;
+          useMultiLineHeadline = true;
+        } else {
+          bigDisplayText = 'PKL Aktif';
+        }
+        captionText = 'KBM di Tempat PKL';
       } else {
-        bigDisplayText = 'Hari Ke-1';
+        statusIcon = Icons.wb_sunny_rounded;
+        if (titleText.toUpperCase().contains('UKK')) {
+          bigDisplayText = 'UKK';
+        } else if (ongoingEvent.statusLabel != null &&
+            ongoingEvent.statusLabel!.isNotEmpty) {
+          bigDisplayText = ongoingEvent.statusLabel!;
+        } else if (ongoingEvent.isHoliday) {
+          bigDisplayText = 'Hari Libur';
+        } else if (ongoingEvent.disableKbm) {
+          bigDisplayText = 'Non-KBM';
+        } else {
+          bigDisplayText = 'Hari Ke-1';
+        }
+        captionText = ongoingEvent.isHoliday
+            ? 'Libur Sekolah'
+            : (ongoingEvent.disableKbm
+                ? 'Kegiatan Non-KBM'
+                : 'Sedang Berlangsung');
       }
-      captionText = ongoingEvent.isHoliday
-          ? 'Libur Sekolah'
-          : (ongoingEvent.disableKbm ? 'Kegiatan Non-KBM' : 'Sedang Berlangsung');
     } else if (upcomingEvent != null && daysUntil != null) {
       // 2. HITUNG MUNDUR KE EVENT YANG AKAN DATANG (MISAL: Ujian Sekolah tinggal berapa hari)
       categoryText = 'Hitung Mundur';
@@ -497,6 +515,7 @@ class _TodayInfoCardState extends State<TodayInfoCard> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  const SizedBox(width: 6),
                   Icon(
                     statusIcon,
                     size: 16,
@@ -519,30 +538,44 @@ class _TodayInfoCardState extends State<TodayInfoCard> {
 
               const SizedBox(height: 6),
 
-              // Tampilan Angka / Teks Besar (misal UKK atau "5 Hari")
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
+              // Main event highlight (workplace name, UKK, or countdown).
+              if (useMultiLineHeadline)
+                Text(
                   bigDisplayText,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: bigDisplayText.length > 10 ? 16 : 24,
+                    fontSize: bigDisplayText.length > 18 ? 14 : 16,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
+                    letterSpacing: -0.2,
+                    height: 1.2,
                     color: Colors.white,
                   ),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+                )
+              else
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    bigDisplayText,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: bigDisplayText.length > 10 ? 16 : 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: Colors.white,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
 
-              // Caption Status / Keterangan Waktu
+              // Status caption.
               Text(
                 captionText,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 9.5,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF94A3B8),
+                  color: const Color(0xFFCBD5E1),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
