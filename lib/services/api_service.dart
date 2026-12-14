@@ -508,7 +508,7 @@ class ApiService {
       if (workplaceName != null && workplaceName.isNotEmpty)
         'workplace_name': workplaceName,
       'activity_description': activityDescription,
-      if (notes != null && notes.isNotEmpty) 'notes': notes,
+      if (notes != null) 'notes': notes.trim(),
     };
 
     if (photoFilePath != null || photoBytes != null) {
@@ -542,7 +542,7 @@ class ApiService {
       if (workplaceName != null && workplaceName.isNotEmpty)
         'workplace_name': workplaceName,
       'activity_description': activityDescription,
-      if (notes != null && notes.isNotEmpty) 'notes': notes,
+      if (notes != null) 'notes': notes.trim(),
     };
 
     if (photoFilePath != null || photoBytes != null) {

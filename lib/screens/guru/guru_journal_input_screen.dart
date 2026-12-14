@@ -118,8 +118,18 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
     if (journal == null) return;
     final detail = await widget.state.fetchTeacherJournalDetailData(journal.id);
     if (!mounted || detail == null) return;
+    final initialTopic = widget.editingJournal?.topic ?? '';
+    final initialRawNotes = (widget.editingJournal?.notes ?? '').trim();
+    final initialNotes = initialRawNotes == '-' ? '' : initialRawNotes;
     setState(() {
       _activeJournal = detail;
+      if (_topicController.text == initialTopic && detail.topic.isNotEmpty) {
+        _topicController.text = detail.topic;
+      }
+      if (_notesController.text == initialNotes) {
+        final freshNotes = (detail.notes ?? '').trim();
+        _notesController.text = freshNotes == '-' ? '' : freshNotes;
+      }
       if (detail.attendances.isNotEmpty) {
         _roster = detail.attendances.map((s) => s.copyWith()).toList();
       }

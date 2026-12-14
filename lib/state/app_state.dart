@@ -1496,7 +1496,7 @@ class AppState extends ChangeNotifier {
       scheduleId: scheduleId,
       date: formatWibDate(submittedAt ?? DateTime.now()),
       teachingMaterial: topic,
-      notes: notes.isNotEmpty ? notes : '-',
+      notes: notes.trim(),
       attendances: attendancesPayload,
       photoFilePath: photoFilePath,
       photoBytes: photoBytes,

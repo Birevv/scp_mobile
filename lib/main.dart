@@ -160,6 +160,10 @@ class _ScpMainShellState extends State<ScpMainShell> {
       if (_currentRoute != 'login') {
         _currentRoute = 'login';
         _routeHistory.clear();
+        _selectedLeaveDetail = null;
+        _selectedJournalToEdit = null;
+        _selectedPklJournalToEdit = null;
+        _selectedPklInitialDate = null;
       }
     } else if (status == AuthStatus.authenticated) {
       if (_currentRoute.isEmpty ||
@@ -173,6 +177,16 @@ class _ScpMainShellState extends State<ScpMainShell> {
 
   void _navigateTo(String route) {
     setState(() {
+      if (_currentRoute == 'siswa_pkl_journal_input' &&
+          route != 'siswa_pkl_journal_input') {
+        _selectedPklJournalToEdit = null;
+        _selectedPklInitialDate = null;
+      }
+      if (_currentRoute == 'guru_journal_edit' &&
+          route != 'guru_journal_edit') {
+        _selectedJournalToEdit = null;
+        widget.state.selectJournalForEdit(null);
+      }
       if (_currentRoute.isNotEmpty && _currentRoute != route) {
         _routeHistory.add(_currentRoute);
       }
@@ -185,6 +199,10 @@ class _ScpMainShellState extends State<ScpMainShell> {
       if (_currentRoute == 'guru_journal_edit') {
         _selectedJournalToEdit = null;
         widget.state.selectJournalForEdit(null);
+      }
+      if (_currentRoute == 'siswa_pkl_journal_input') {
+        _selectedPklJournalToEdit = null;
+        _selectedPklInitialDate = null;
       }
       if (_routeHistory.isNotEmpty) {
         _currentRoute = _routeHistory.removeLast();
