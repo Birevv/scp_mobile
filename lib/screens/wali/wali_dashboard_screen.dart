@@ -51,9 +51,9 @@ class WaliDashboardScreen extends StatelessWidget {
           await Future.wait([
             state.fetchHomeroomDashboardData(),
             state.fetchHomeroomLeavesData(),
-            state.fetchTeacherDashboardData(),
-            state.fetchTeacherSchedulesData(),
-            state.fetchTeacherJournalsData(),
+            if (!isBk) state.fetchTeacherDashboardData(),
+            if (!isBk) state.fetchTeacherSchedulesData(),
+            if (!isBk) state.fetchTeacherJournalsData(),
           ]);
         },
         child: SingleChildScrollView(
@@ -92,7 +92,9 @@ class WaliDashboardScreen extends StatelessWidget {
                         message: state.dashboardError!,
                         onRetry: () {
                           state.fetchHomeroomDashboardData();
-                          state.fetchTeacherDashboardData();
+                          if (!isBk) {
+                            state.fetchTeacherDashboardData();
+                          }
                         },
                       ),
                       const SizedBox(height: AppSpacing.lg),
@@ -476,89 +478,91 @@ class WaliDashboardScreen extends StatelessWidget {
                       ),
                     ),
 
-                    // 5. RINGKASAN JADWAL MENGAJAR GURU (Wali Kelas & Guru BK)
-                    const SizedBox(height: AppSpacing.lg),
-                    SoftCard(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      borderRadius: AppSpacing.radiusLarge,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Informasi Jadwal Mengajar',
-                                      style: AppTypography.cardTitle.copyWith(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
+                    // 5. RINGKASAN JADWAL MENGAJAR GURU (khusus Wali Kelas, bukan Guru BK)
+                    if (!isBk) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      SoftCard(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        borderRadius: AppSpacing.radiusLarge,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Informasi Jadwal Mengajar',
+                                        style: AppTypography.cardTitle.copyWith(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'Rekap sesi pembelajaran Anda hari ini (${state.activeCycle.label})',
-                                      style: AppTypography.caption.copyWith(
-                                        color: AppColors.textSecondary,
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Rekap sesi pembelajaran Anda hari ini (${state.activeCycle.label})',
+                                        style: AppTypography.caption.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: AppColors.lightIndigoBg,
-                                  borderRadius: BorderRadius.circular(10),
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.lightIndigoBg,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.cast_for_education_rounded,
+                                    size: 20,
+                                    color: AppColors.primaryIndigo,
+                                  ),
                                 ),
-                                child: const Icon(
-                                  Icons.cast_for_education_rounded,
-                                  size: 20,
-                                  color: AppColors.primaryIndigo,
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildScheduleStatBox(
+                                    label: 'Jadwal Hari Ini',
+                                    count: totalSchedules,
+                                    color: AppColors.primaryIndigo,
+                                    bgColor: AppColors.lightIndigoBg,
+                                    icon: Icons.event_note_rounded,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildScheduleStatBox(
-                                  label: 'Jadwal Hari Ini',
-                                  count: totalSchedules,
-                                  color: AppColors.primaryIndigo,
-                                  bgColor: AppColors.lightIndigoBg,
-                                  icon: Icons.event_note_rounded,
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _buildScheduleStatBox(
+                                    label: 'Sudah Diisi',
+                                    count: filledCount,
+                                    color: AppColors.statusHadir,
+                                    bgColor: AppColors.alertGreenBg,
+                                    icon: Icons.task_alt_rounded,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _buildScheduleStatBox(
-                                  label: 'Sudah Diisi',
-                                  count: filledCount,
-                                  color: AppColors.statusHadir,
-                                  bgColor: AppColors.alertGreenBg,
-                                  icon: Icons.task_alt_rounded,
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _buildScheduleStatBox(
+                                    label: 'Belum Diisi',
+                                    count: unfilledCount,
+                                    color: AppColors.statusSakit,
+                                    bgColor: AppColors.alertAmberBg,
+                                    icon: Icons.pending_actions_rounded,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _buildScheduleStatBox(
-                                  label: 'Belum Diisi',
-                                  count: unfilledCount,
-                                  color: AppColors.statusSakit,
-                                  bgColor: AppColors.alertAmberBg,
-                                  icon: Icons.pending_actions_rounded,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
 
                     const SizedBox(height: AppSpacing.lg),
 
@@ -566,36 +570,38 @@ class WaliDashboardScreen extends StatelessWidget {
                     MenuGrid(
                       sectionTitle: 'Akses Cepat',
                       items: [
-                        MenuItemData(
-                          label: 'Isi Jurnal',
-                          icon: Icons.edit_document,
-                          iconColor: AppColors.secondaryTeal,
-                          bgColor: AppColors.lightTealBg,
-                          badge: unfilledCount > 0 ? '$unfilledCount' : null,
-                          onTap: () {
-                            final unfilled = activeSchedules
-                                .where((s) => !s.hasJournal)
-                                .firstOrNull;
-                            if (unfilled != null) {
-                              state.selectScheduleForJournal(unfilled);
-                            }
-                            onNavigate('guru_journal_input');
-                          },
-                        ),
-                        MenuItemData(
-                          label: 'Jadwal Mengajar',
-                          icon: Icons.calendar_month_rounded,
-                          iconColor: AppColors.brandPrimary,
-                          bgColor: AppColors.brandAccent,
-                          onTap: () => onNavigate('guru_my_schedule'),
-                        ),
-                        MenuItemData(
-                          label: 'Riwayat Jurnal',
-                          icon: Icons.history_edu_rounded,
-                          iconColor: AppColors.brandPrimary,
-                          bgColor: AppColors.brandAccent,
-                          onTap: () => onNavigate('guru_journal_history'),
-                        ),
+                        if (!isBk) ...[
+                          MenuItemData(
+                            label: 'Isi Jurnal',
+                            icon: Icons.edit_document,
+                            iconColor: AppColors.secondaryTeal,
+                            bgColor: AppColors.lightTealBg,
+                            badge: unfilledCount > 0 ? '$unfilledCount' : null,
+                            onTap: () {
+                              final unfilled = activeSchedules
+                                  .where((s) => !s.hasJournal && !s.isKbmDisabled)
+                                  .firstOrNull;
+                              if (unfilled != null) {
+                                state.selectScheduleForJournal(unfilled);
+                              }
+                              onNavigate('guru_journal_input');
+                            },
+                          ),
+                          MenuItemData(
+                            label: 'Jadwal Mengajar',
+                            icon: Icons.calendar_month_rounded,
+                            iconColor: AppColors.brandPrimary,
+                            bgColor: AppColors.brandAccent,
+                            onTap: () => onNavigate('guru_my_schedule'),
+                          ),
+                          MenuItemData(
+                            label: 'Riwayat Jurnal',
+                            icon: Icons.history_edu_rounded,
+                            iconColor: AppColors.brandPrimary,
+                            bgColor: AppColors.brandAccent,
+                            onTap: () => onNavigate('guru_journal_history'),
+                          ),
+                        ],
                         MenuItemData(
                           label: 'Verifikasi Izin',
                           icon: Icons.fact_check_rounded,
@@ -637,8 +643,9 @@ class WaliDashboardScreen extends StatelessWidget {
                       ],
                     ),
 
-                    // 7. JADWAL MENGAJAR HARI INI (Wali Kelas & Guru BK)
-                    const SizedBox(height: AppSpacing.xl),
+                    // 7. JADWAL MENGAJAR HARI INI (khusus Wali Kelas, bukan Guru BK)
+                    if (!isBk) ...[
+                      const SizedBox(height: AppSpacing.xl),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -691,17 +698,26 @@ class WaliDashboardScreen extends StatelessWidget {
                           itemBuilder: (context, index) {
                             final s = activeSchedules[index];
                             final bool isFilled = s.hasJournal;
+                            final bool isKbmDisabled = !isFilled && s.isKbmDisabled;
+                            final String kbmBadge =
+                                s.kbmDisabledBadgeLabel ?? s.statusLabel ?? 'Sedang PKL';
 
                             return SoftCard(
                               padding: const EdgeInsets.all(AppSpacing.lg),
                               borderRadius: AppSpacing.radiusLarge,
-                              border: !isFilled
+                              border: isKbmDisabled
                                   ? Border.all(
-                                      color: AppColors.statusSakit
-                                          .withValues(alpha: 0.55),
+                                      color: AppColors.secondaryTeal
+                                          .withValues(alpha: 0.45),
                                       width: 1.2,
                                     )
-                                  : null,
+                                  : (!isFilled
+                                      ? Border.all(
+                                          color: AppColors.statusSakit
+                                              .withValues(alpha: 0.55),
+                                          width: 1.2,
+                                        )
+                                      : null),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -714,16 +730,22 @@ class WaliDashboardScreen extends StatelessWidget {
                                         decoration: BoxDecoration(
                                           color: isFilled
                                               ? AppColors.alertGreenBg
-                                              : AppColors.alertAmberBg,
+                                              : (isKbmDisabled
+                                                  ? AppColors.lightTealBg
+                                                  : AppColors.alertAmberBg),
                                           borderRadius: BorderRadius.circular(13),
                                         ),
                                         child: Icon(
                                           isFilled
                                               ? Icons.fact_check_rounded
-                                              : Icons.menu_book_rounded,
+                                              : (isKbmDisabled
+                                                  ? Icons.work_outline_rounded
+                                                  : Icons.menu_book_rounded),
                                           color: isFilled
                                               ? AppColors.statusHadir
-                                              : AppColors.statusSakit,
+                                              : (isKbmDisabled
+                                                  ? AppColors.secondaryTeal
+                                                  : AppColors.statusSakit),
                                           size: 21,
                                         ),
                                       ),
@@ -758,7 +780,9 @@ class WaliDashboardScreen extends StatelessWidget {
                                                   decoration: BoxDecoration(
                                                     color: isFilled
                                                         ? AppColors.statusApprovedBg
-                                                        : AppColors.statusPendingBg,
+                                                        : (isKbmDisabled
+                                                            ? AppColors.lightTealBg
+                                                            : AppColors.statusPendingBg),
                                                     borderRadius:
                                                         BorderRadius.circular(
                                                       AppSpacing.radiusPill,
@@ -767,15 +791,19 @@ class WaliDashboardScreen extends StatelessWidget {
                                                   child: Text(
                                                     isFilled
                                                         ? 'Sudah Terisi'
-                                                        : 'Belum Diisi',
+                                                        : (isKbmDisabled
+                                                            ? kbmBadge
+                                                            : 'Belum Diisi'),
                                                     style: AppTypography
                                                         .microBadge
                                                         .copyWith(
                                                       color: isFilled
                                                           ? AppColors
                                                               .statusApprovedText
-                                                          : AppColors
-                                                              .statusPendingText,
+                                                          : (isKbmDisabled
+                                                              ? AppColors.secondaryTeal
+                                                              : AppColors
+                                                                  .statusPendingText),
                                                       fontWeight: FontWeight.w600,
                                                       fontSize: 10,
                                                     ),
@@ -811,7 +839,7 @@ class WaliDashboardScreen extends StatelessWidget {
                                   const SizedBox(height: 12),
                                   SizedBox(
                                     width: double.infinity,
-                                    height: 40,
+                                    height: 44,
                                     child: isFilled
                                         ? OutlinedButton.icon(
                                             style: OutlinedButton.styleFrom(
@@ -842,41 +870,65 @@ class WaliDashboardScreen extends StatelessWidget {
                                               ),
                                             ),
                                           )
-                                        : ElevatedButton.icon(
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  AppColors.primaryIndigo,
-                                              foregroundColor: Colors.white,
-                                              elevation: 0,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(11),
+                                        : isKbmDisabled
+                                            ? Container(
+                                                alignment: Alignment.center,
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 10,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.lightTealBg,
+                                                  borderRadius:
+                                                      BorderRadius.circular(11),
+                                                ),
+                                                child: Text(
+                                                  'Bebas Jurnal (${s.kbmDisabledTitle ?? kbmBadge})',
+                                                  style: AppTypography.microBadge
+                                                      .copyWith(
+                                                    color: AppColors.secondaryTeal,
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 12,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              )
+                                            : ElevatedButton.icon(
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor:
+                                                      AppColors.primaryIndigo,
+                                                  foregroundColor: Colors.white,
+                                                  elevation: 0,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(11),
+                                                  ),
+                                                ),
+                                                onPressed: () {
+                                                  state.selectScheduleForJournal(s);
+                                                  onNavigate('guru_journal_input');
+                                                },
+                                                icon: const Icon(
+                                                  Icons.edit_note_rounded,
+                                                  size: 18,
+                                                ),
+                                                label: Text(
+                                                  'Isi Jurnal & Presensi Kelas',
+                                                  style: AppTypography.microBadge
+                                                      .copyWith(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                            onPressed: () {
-                                              state.selectScheduleForJournal(s);
-                                              onNavigate('guru_journal_input');
-                                            },
-                                            icon: const Icon(
-                                              Icons.edit_note_rounded,
-                                              size: 18,
-                                            ),
-                                            label: Text(
-                                              'Isi Jurnal & Presensi Kelas',
-                                              style: AppTypography.microBadge
-                                                  .copyWith(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                          ),
                                   ),
                                 ],
                               ),
                             );
                           },
                         ),
+                    ],
 
                     const SizedBox(height: AppSpacing.xl),
 

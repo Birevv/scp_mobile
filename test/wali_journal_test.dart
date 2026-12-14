@@ -84,7 +84,7 @@ void main() {
     expect(state.selectedJournalSchedule?.id, equals('101'));
   });
 
-  testWidgets('Guru BK Dashboard displays teaching schedule and journal actions same as Wali Kelas',
+  testWidgets('Guru BK Dashboard hides teaching schedule/journal sections and keeps homeroom actions',
       (WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -129,35 +129,80 @@ void main() {
     );
     await tester.pump();
 
-    // Verify Homeroom components exist for BK
+    // Verify Homeroom / BK components exist
     expect(find.text('Ringkasan Kehadiran Kelas'), findsOneWidget);
     expect(find.text('Verifikasi Terkendali'), findsOneWidget);
 
-    // Verify Teacher components exist on Guru BK dashboard
-    expect(find.text('Informasi Jadwal Mengajar'), findsOneWidget);
-    expect(find.text('Jadwal Mengajar Hari Ini'), findsOneWidget);
-    expect(find.text('Bimbingan Karir & Konseling'), findsOneWidget);
-    expect(find.text('Belum Diisi'), findsNWidgets(2));
-    expect(find.text('Isi Jurnal & Presensi Kelas'), findsOneWidget);
+    // Verify Teacher-only journal & schedule sections are hidden for Guru BK
+    expect(find.text('Informasi Jadwal Mengajar'), findsNothing);
+    expect(find.text('Jadwal Mengajar Hari Ini'), findsNothing);
+    expect(find.text('Isi Jurnal'), findsNothing);
+    expect(find.text('Jadwal Mengajar'), findsNothing);
+    expect(find.text('Riwayat Jurnal'), findsNothing);
+    expect(find.text('Isi Jurnal & Presensi Kelas'), findsNothing);
 
-    // Verify Quick Access Menu includes all 8 menus including Isi Jurnal, Jadwal Mengajar, and Riwayat Jurnal
-    expect(find.text('Isi Jurnal'), findsOneWidget);
-    expect(find.text('Jadwal Mengajar'), findsOneWidget);
-    expect(find.text('Riwayat Jurnal'), findsOneWidget);
+    // Verify BK Quick Access Menu keeps all 5 valid actions
     expect(find.text('Verifikasi Izin'), findsOneWidget);
     expect(find.text('Data Siswa'), findsOneWidget);
     expect(find.text('Rekap Presensi'), findsOneWidget);
     expect(find.text('Riwayat Perizinan'), findsOneWidget);
     expect(find.text('Kalender'), findsOneWidget);
 
-    // Tap "Isi Jurnal & Presensi Kelas" button
-    await tester.ensureVisible(find.text('Isi Jurnal & Presensi Kelas'));
+    await tester.ensureVisible(find.text('Verifikasi Izin'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Isi Jurnal & Presensi Kelas'));
+    await tester.tap(find.text('Verifikasi Izin'));
     await tester.pump();
 
-    expect(navigatedRoute, equals('guru_journal_input'));
-    expect(state.selectedJournalSchedule?.id, equals('202'));
+    expect(navigatedRoute, equals('wali_leave_queue'));
+  });
+
+  testWidgets('Wali Kelas Dashboard renders Bebas Jurnal card when schedule has isKbmDisabled',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    const pklDisabledSchedule = TeachingSchedule(
+      id: '205',
+      subjectName: 'Pemrograman Mobile',
+      className: 'XII RPL 1',
+      roomName: 'Lab RPL',
+      day: 'Senin',
+      startTime: '07:15',
+      endTime: '09:15',
+      cycle: CycleType.putaran1,
+      hasJournal: false,
+      isKbmDisabled: true,
+      kbmDisabledBadgeLabel: 'Sedang PKL',
+      kbmDisabledTitle: 'PKL Periode 1',
+      teacherName: 'SUJAR HARTONO, S.Pd',
+    );
+
+    final state = AppState.forTesting(
+      user: const UserProfile(
+        id: '4',
+        name: 'SUJAR HARTONO, S.Pd',
+        email: 'sujar@scp.sch.id',
+        role: UserRole.waliKelas,
+        identifier: '197501012000031001',
+        className: 'XII RPL 1',
+        avatarUrl: '',
+      ),
+      teachingSchedules: [pklDisabledSchedule],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WaliDashboardScreen(
+          state: state,
+          onNavigate: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Sedang PKL'), findsOneWidget);
+    expect(find.text('Bebas Jurnal (PKL Periode 1)'), findsOneWidget);
+    expect(find.text('Isi Jurnal & Presensi Kelas'), findsNothing);
   });
 
   testWidgets(
