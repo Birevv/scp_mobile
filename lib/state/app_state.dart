@@ -1278,9 +1278,10 @@ class AppState extends ChangeNotifier {
               fallbackDay: dayKey,
               fallbackCycle: targetCycle,
             );
-            final todayMatch = _todaySchedules
-                .where((t) => t.id == sched.id)
-                .firstOrNull;
+            final hasExplicitJournalFlag = item.containsKey('has_journal');
+            final todayMatch = !hasExplicitJournalFlag
+                ? _todaySchedules.where((t) => t.id == sched.id).firstOrNull
+                : null;
             parsed.add(
               todayMatch != null
                   ? sched.copyWith(hasJournal: todayMatch.hasJournal)
@@ -1494,8 +1495,16 @@ class AppState extends ChangeNotifier {
     if (res.success) {
       _selectedJournalSchedule = null;
       _classRoster = [];
+      _todaySchedules = _todaySchedules
+          .map((s) => s.id == scheduleId ? s.copyWith(hasJournal: true, canFillOverride: false, status: 'filled', statusLabel: 'Sudah Diisi') : s)
+          .toList();
+      _teachingSchedules = _teachingSchedules
+          .map((s) => s.id == scheduleId ? s.copyWith(hasJournal: true, canFillOverride: false, status: 'filled', statusLabel: 'Sudah Diisi') : s)
+          .toList();
+      notifyListeners();
       await Future.wait([
         fetchTeacherDashboardData(),
+        fetchTeacherSchedulesData(),
         fetchTeacherJournalsData(),
         if (_currentUser?.role == UserRole.waliKelas) fetchHomeroomDashboardData(),
       ]);
@@ -1611,6 +1620,7 @@ class AppState extends ChangeNotifier {
       await Future.wait([
         fetchTeacherJournalsData(),
         fetchTeacherDashboardData(),
+        fetchTeacherSchedulesData(),
         if (_currentUser?.role == UserRole.waliKelas) fetchHomeroomDashboardData(),
       ]);
     }
