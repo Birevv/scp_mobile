@@ -71,9 +71,15 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
         _loadJournalDetailForEdit();
       });
     } else {
-      _loadInitialRoster();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _loadInitialRoster();
+      });
     }
-    _refreshLocation();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _refreshLocation();
+    });
   }
 
   Future<GpsLocationData> _refreshLocation({bool force = false}) {
@@ -453,6 +459,30 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
         const SnackBar(
           content: Text(
             'Bukti foto kegiatan mengajar wajib diambil secara realtime via kamera!',
+          ),
+          backgroundColor: AppColors.statusAlpa,
+        ),
+      );
+      return;
+    }
+
+    if (widget.state.isLoadingRoster) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Daftar siswa masih dimuat. Tunggu sebentar lalu coba simpan kembali.',
+          ),
+          backgroundColor: AppColors.statusSakit,
+        ),
+      );
+      return;
+    }
+
+    if (_roster.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Daftar siswa untuk kelas ini masih kosong. Muat ulang daftar siswa atau hubungi admin sekolah sebelum menyimpan jurnal.',
           ),
           backgroundColor: AppColors.statusAlpa,
         ),
@@ -1201,14 +1231,45 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                       const DataLoadingCard(
                         message: 'Memuat daftar siswa dari server...',
                       )
+                    else if (!_isEditMode &&
+                        widget.state.rosterError != null &&
+                        _roster.isEmpty)
+                      DataErrorCard(
+                        title: 'Gagal Memuat Daftar Siswa',
+                        message: widget.state.rosterError!,
+                        onRetry: _loadInitialRoster,
+                      )
                     else if (_roster.isEmpty)
                       SoftCard(
                         child: Center(
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 24),
-                            child: Text(
-                              'Belum ada data siswa untuk jadwal ini.',
-                              style: AppTypography.smallHint,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 24,
+                              horizontal: 12,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Belum ada data siswa aktif untuk kelas pada jadwal ini.',
+                                  style: AppTypography.smallHint,
+                                  textAlign: TextAlign.center,
+                                ),
+                                if (!_isEditMode) ...[
+                                  const SizedBox(height: AppSpacing.md),
+                                  SizedBox(
+                                    height: 44,
+                                    child: OutlinedButton.icon(
+                                      onPressed: _loadInitialRoster,
+                                      icon: const Icon(
+                                        Icons.refresh_rounded,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Muat Ulang Daftar Siswa'),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ),
