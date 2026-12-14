@@ -4,6 +4,7 @@ import '../../constants/app_typography.dart';
 import '../../constants/app_spacing.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
+import '../../utils/month_period_helper.dart';
 import '../../widgets/headers/scp_page_header.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/cards/data_state_view.dart';
@@ -12,11 +13,13 @@ import '../../widgets/buttons/pill_button.dart';
 class SiswaHistoryScreen extends StatefulWidget {
   final AppState state;
   final VoidCallback? onBack;
+  final DateTime? referenceDate;
 
   const SiswaHistoryScreen({
     super.key,
     required this.state,
     this.onBack,
+    this.referenceDate,
   });
 
   @override
@@ -24,50 +27,39 @@ class SiswaHistoryScreen extends StatefulWidget {
 }
 
 class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
-  String _selectedMonth = 'Oktober 2026';
+  late final List<MonthPeriodOption> _monthOptions;
+  late MonthPeriodOption _selectedPeriod;
   String _selectedFilterStatus = 'Semua';
-
-  final List<String> _months = [
-    'November 2026',
-    'Oktober 2026',
-    'September 2026',
-    'Agustus 2026',
-    'Juli 2026',
-  ];
 
   final List<String> _filterStatuses = ['Semua', 'Hadir', 'Izin', 'Sakit', 'Alpa'];
 
-  int? _parseMonth(String monthStr) {
-    final lower = monthStr.toLowerCase();
-    if (lower.contains('januari')) return 1;
-    if (lower.contains('februari')) return 2;
-    if (lower.contains('maret')) return 3;
-    if (lower.contains('april')) return 4;
-    if (lower.contains('mei')) return 5;
-    if (lower.contains('juni')) return 6;
-    if (lower.contains('juli')) return 7;
-    if (lower.contains('agustus')) return 8;
-    if (lower.contains('september')) return 9;
-    if (lower.contains('oktober')) return 10;
-    if (lower.contains('november')) return 11;
-    if (lower.contains('desember')) return 12;
-    return null;
+  @override
+  void initState() {
+    super.initState();
+    _monthOptions = MonthPeriodHelper.generateOptions(
+      referenceDate: widget.referenceDate,
+    );
+    _selectedPeriod = MonthPeriodHelper.currentMonthOption(
+      referenceDate: widget.referenceDate,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _reloadHistory();
+    });
   }
 
-  int? _parseYear(String monthStr) {
-    final parts = monthStr.split(' ');
-    if (parts.length >= 2) {
-      return int.tryParse(parts.last);
-    }
-    return null;
+  void _reloadHistory({MonthPeriodOption? period}) {
+    final targetPeriod = period ?? _selectedPeriod;
+    widget.state.fetchStudentHistoryData(
+      month: targetPeriod.month,
+      year: targetPeriod.year,
+    );
   }
 
-  void _onMonthChanged(String? val) {
-    if (val == null || val == _selectedMonth) return;
-    setState(() => _selectedMonth = val);
-    final month = _parseMonth(val);
-    final year = _parseYear(val);
-    widget.state.fetchStudentHistoryData(month: month, year: year);
+  void _onMonthChanged(MonthPeriodOption? val) {
+    if (val == null || val == _selectedPeriod) return;
+    setState(() => _selectedPeriod = val);
+    _reloadHistory(period: val);
   }
 
   @override
@@ -109,8 +101,8 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
             child: RefreshIndicator(
               color: AppColors.primaryIndigo,
               onRefresh: () => widget.state.fetchStudentHistoryData(
-                month: _parseMonth(_selectedMonth),
-                year: _parseYear(_selectedMonth),
+                month: _selectedPeriod.month,
+                year: _selectedPeriod.year,
               ),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -122,10 +114,7 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
                       DataErrorCard(
                         title: 'Gagal Memuat Riwayat',
                         message: widget.state.historyError!,
-                        onRetry: () => widget.state.fetchStudentHistoryData(
-                          month: _parseMonth(_selectedMonth),
-                          year: _parseYear(_selectedMonth),
-                        ),
+                        onRetry: () => _reloadHistory(),
                       ),
                       const SizedBox(height: AppSpacing.lg),
                     ],
@@ -138,6 +127,7 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
                             color: AppColors.white,
@@ -145,13 +135,17 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
                             border: Border.all(color: AppColors.border),
                           ),
                           child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _selectedMonth,
+                            child: DropdownButton<MonthPeriodOption>(
+                              value: _selectedPeriod,
                               isExpanded: true,
-                              items: _months
-                                  .map((m) => DropdownMenuItem(
-                                        value: m,
-                                        child: Text(m, style: AppTypography.bodyText),
+                              items: _monthOptions
+                                  .map((option) => DropdownMenuItem<MonthPeriodOption>(
+                                        value: option,
+                                        child: Text(
+                                          option.label,
+                                          style: AppTypography.bodyText,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ))
                                   .toList(),
                               onChanged: _onMonthChanged,
@@ -205,14 +199,21 @@ class _SiswaHistoryScreenState extends State<SiswaHistoryScreen> {
                   ),
                   const SizedBox(height: AppSpacing.sm),
 
-                  if (filtered.isEmpty) ...[
+                  if (widget.state.isLoadingHistory && allHistory.isEmpty) ...[
+                    const DataLoadingCard(
+                      message: 'Memuat riwayat kehadiran...',
+                    ),
+                  ] else if (filtered.isEmpty) ...[
                     SoftCard(
                       child: Center(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 32),
                           child: Text(
-                            'Tidak ada catatan presensi untuk filter $_selectedFilterStatus.',
+                            _selectedPeriod.isAll
+                                ? 'Tidak ada catatan presensi untuk filter $_selectedFilterStatus.'
+                                : 'Tidak ada catatan presensi pada ${_selectedPeriod.label} untuk filter $_selectedFilterStatus.',
                             style: AppTypography.smallHint,
+                            textAlign: TextAlign.center,
                           ),
                         ),
                       ),

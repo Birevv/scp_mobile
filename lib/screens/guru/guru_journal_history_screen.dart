@@ -4,6 +4,7 @@ import '../../constants/app_typography.dart';
 import '../../constants/app_spacing.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
+import '../../utils/month_period_helper.dart';
 import '../../widgets/headers/header_with_gradient.dart';
 import '../../widgets/cards/on_demand_photo_card.dart';
 import '../../widgets/cards/soft_card.dart';
@@ -13,12 +14,14 @@ class GuruJournalHistoryScreen extends StatefulWidget {
   final AppState state;
   final VoidCallback? onBack;
   final void Function(TeachingJournal journal)? onEditJournal;
+  final DateTime? referenceDate;
 
   const GuruJournalHistoryScreen({
     super.key,
     required this.state,
     this.onBack,
     this.onEditJournal,
+    this.referenceDate,
   });
 
   @override
@@ -26,58 +29,32 @@ class GuruJournalHistoryScreen extends StatefulWidget {
 }
 
 class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
-  String _selectedMonth = 'November 2026';
+  late final List<MonthPeriodOption> _monthOptions;
+  late MonthPeriodOption _selectedPeriod;
   CycleType? _selectedCycle;
-
-  final List<String> _months = [
-    'November 2026',
-    'Oktober 2026',
-    'September 2026',
-    'Agustus 2026',
-  ];
 
   @override
   void initState() {
     super.initState();
+    _monthOptions = MonthPeriodHelper.generateOptions(
+      referenceDate: widget.referenceDate,
+    );
+    _selectedPeriod = MonthPeriodHelper.currentMonthOption(
+      referenceDate: widget.referenceDate,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _reloadJournals();
     });
   }
 
-  int? _parseMonth(String monthStr) {
-    final lower = monthStr.toLowerCase();
-    if (lower.contains('januari')) return 1;
-    if (lower.contains('februari')) return 2;
-    if (lower.contains('maret')) return 3;
-    if (lower.contains('april')) return 4;
-    if (lower.contains('mei')) return 5;
-    if (lower.contains('juni')) return 6;
-    if (lower.contains('juli')) return 7;
-    if (lower.contains('agustus')) return 8;
-    if (lower.contains('september')) return 9;
-    if (lower.contains('oktober')) return 10;
-    if (lower.contains('november')) return 11;
-    if (lower.contains('desember')) return 12;
-    return null;
-  }
-
-  int? _parseYear(String monthStr) {
-    final parts = monthStr.split(' ');
-    if (parts.length >= 2) {
-      return int.tryParse(parts.last);
-    }
-    return null;
-  }
-
-  void _reloadJournals({String? monthStr, CycleType? cycle}) {
+  void _reloadJournals({MonthPeriodOption? period, CycleType? cycle}) {
     final targetCycle = cycle ?? _selectedCycle ?? widget.state.activeCycle;
-    final targetMonthStr = monthStr ?? _selectedMonth;
-    final month = _parseMonth(targetMonthStr);
-    final year = _parseYear(targetMonthStr);
+    final targetPeriod = period ?? _selectedPeriod;
     widget.state.fetchTeacherJournalsData(
       cycle: targetCycle,
-      month: month,
-      year: year,
+      month: targetPeriod.month,
+      year: targetPeriod.year,
     );
   }
 
@@ -117,8 +94,8 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
               color: AppColors.primaryIndigo,
               onRefresh: () => widget.state.fetchTeacherJournalsData(
                 cycle: currentCycle,
-                month: _parseMonth(_selectedMonth),
-                year: _parseYear(_selectedMonth),
+                month: _selectedPeriod.month,
+                year: _selectedPeriod.year,
               ),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -283,6 +260,7 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
                     children: [
                       Expanded(
                         child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
                             color: AppColors.white,
@@ -290,19 +268,23 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
                             border: Border.all(color: AppColors.border),
                           ),
                           child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _selectedMonth,
+                            child: DropdownButton<MonthPeriodOption>(
+                              value: _selectedPeriod,
                               isExpanded: true,
-                              items: _months
-                                  .map((m) => DropdownMenuItem(
-                                        value: m,
-                                        child: Text(m, style: AppTypography.bodyText),
+                              items: _monthOptions
+                                  .map((option) => DropdownMenuItem<MonthPeriodOption>(
+                                        value: option,
+                                        child: Text(
+                                          option.label,
+                                          style: AppTypography.bodyText,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ))
                                   .toList(),
                               onChanged: (val) {
-                                if (val != null && val != _selectedMonth) {
-                                  setState(() => _selectedMonth = val);
-                                  _reloadJournals(monthStr: val);
+                                if (val != null && val != _selectedPeriod) {
+                                  setState(() => _selectedPeriod = val);
+                                  _reloadJournals(period: val);
                                 }
                               },
                             ),
@@ -332,7 +314,9 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 36),
                           child: Text(
-                            'Belum ada riwayat jurnal pada bulan dan putaran yang dipilih.',
+                            _selectedPeriod.isAll
+                                ? 'Belum ada riwayat jurnal pada ${currentCycle.label}.'
+                                : 'Belum ada riwayat jurnal pada ${_selectedPeriod.label} untuk ${currentCycle.label}.',
                             style: AppTypography.smallHint,
                             textAlign: TextAlign.center,
                           ),
