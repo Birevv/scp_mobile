@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
@@ -175,12 +176,39 @@ class ApiService {
     message: 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
   );
 
+  static const ApiResponse _timeoutErrorResponse = ApiResponse(
+    success: false,
+    statusCode: 0,
+    message: 'Koneksi ke server melebihi batas waktu. Periksa koneksi internet lalu coba lagi.',
+  );
+
+  static const ApiResponse _uploadTimeoutErrorResponse = ApiResponse(
+    success: false,
+    statusCode: 0,
+    message: 'Waktu unggah foto habis. Periksa koneksi internet Anda lalu coba lagi.',
+  );
+
+  static const ApiResponse _fileReadErrorResponse = ApiResponse(
+    success: false,
+    statusCode: 0,
+    message: 'File foto tidak dapat dibaca. Silakan ambil foto ulang.',
+  );
+
+  bool _isLocalFileError(Object error) {
+    final typeName = error.runtimeType.toString();
+    return error is UnsupportedError ||
+        typeName.contains('FileSystemException') ||
+        typeName.contains('PathNotFoundException');
+  }
+
   Future<ApiResponse> get(String path, {Map<String, String>? query}) async {
     try {
       final res = await _client
           .get(_uri(path, query), headers: _headers())
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 12));
       return _parseResponse(res);
+    } on TimeoutException {
+      return _timeoutErrorResponse;
     } catch (_) {
       return _networkErrorResponse;
     }
@@ -194,8 +222,10 @@ class ApiService {
     try {
       final res = await _client
           .post(_uri(path), headers: _headers(), body: jsonEncode(body))
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 15));
       return _parseResponse(res, isLogin: isLogin);
+    } on TimeoutException {
+      return _timeoutErrorResponse;
     } catch (_) {
       return _networkErrorResponse;
     }
@@ -205,8 +235,10 @@ class ApiService {
     try {
       final res = await _client
           .put(_uri(path), headers: _headers(), body: jsonEncode(body))
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 15));
       return _parseResponse(res);
+    } on TimeoutException {
+      return _timeoutErrorResponse;
     } catch (_) {
       return _networkErrorResponse;
     }
@@ -216,8 +248,10 @@ class ApiService {
     try {
       final res = await _client
           .delete(_uri(path), headers: _headers())
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 12));
       return _parseResponse(res);
+    } on TimeoutException {
+      return _timeoutErrorResponse;
     } catch (_) {
       return _networkErrorResponse;
     }
@@ -230,6 +264,7 @@ class ApiService {
     String? filePath,
     Uint8List? fileBytes,
     String? fileName,
+    Duration timeout = const Duration(seconds: 45),
   }) async {
     try {
       final request = http.MultipartRequest('POST', _uri(path));
@@ -259,11 +294,17 @@ class ApiService {
         }
       }
 
-      final streamed =
-          await _client.send(request).timeout(const Duration(seconds: 15));
-      final response = await http.Response.fromStream(streamed);
+      final response = await () async {
+        final streamed = await _client.send(request);
+        return http.Response.fromStream(streamed);
+      }().timeout(timeout);
       return _parseResponse(response);
-    } catch (_) {
+    } on TimeoutException {
+      return _uploadTimeoutErrorResponse;
+    } catch (e) {
+      if (_isLocalFileError(e)) {
+        return _fileReadErrorResponse;
+      }
       return _networkErrorResponse;
     }
   }

@@ -1447,6 +1447,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Converts any local or UTC [DateTime] into an `Asia/Jakarta` (WIB, UTC+7)
+  /// calendar date string (`yyyy-MM-dd`) matching the Laravel backend.
+  static String formatWibDate(DateTime dateTime) {
+    final wib = dateTime.toUtc().add(const Duration(hours: 7));
+    final y = wib.year.toString().padLeft(4, '0');
+    final m = wib.month.toString().padLeft(2, '0');
+    final d = wib.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
   Future<ApiResponse> submitTeacherJournalData({
     required String scheduleId,
     required String topic,
@@ -1455,6 +1465,7 @@ class AppState extends ChangeNotifier {
     String? photoFilePath,
     Uint8List? photoBytes,
     String? photoFileName,
+    DateTime? submittedAt,
   }) async {
     final targetSchedule = (_selectedJournalSchedule?.id == scheduleId
             ? _selectedJournalSchedule
@@ -1483,7 +1494,7 @@ class AppState extends ChangeNotifier {
 
     final res = await _apiService.storeTeacherJournal(
       scheduleId: scheduleId,
-      date: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+      date: formatWibDate(submittedAt ?? DateTime.now()),
       teachingMaterial: topic,
       notes: notes.isNotEmpty ? notes : '-',
       attendances: attendancesPayload,
