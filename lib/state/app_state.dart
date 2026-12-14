@@ -112,6 +112,17 @@ class AppState extends ChangeNotifier {
   ApiService get apiService => _apiService;
   TokenStorage get tokenStorage => _tokenStorage;
 
+  /// Optional shell navigation callback invoked by in-app notifications.
+  void Function(String route)? onNavigateRequested;
+
+  UserProfile _parseUserProfile(Map<String, dynamic> json) {
+    final parsed = UserProfile.fromJson(json);
+    final resolvedAvatar = _apiService.resolveMediaUrl(parsed.avatarUrl) ?? '';
+    return resolvedAvatar == parsed.avatarUrl
+        ? parsed
+        : parsed.copyWith(avatarUrl: resolvedAvatar);
+  }
+
   // Authentication and session state.
   AuthStatus _authStatus = AuthStatus.checking;
   AuthStatus get authStatus => _authStatus;
@@ -508,6 +519,9 @@ class AppState extends ChangeNotifier {
             onPrimaryAction: () {
               if (isTeacher) {
                 selectScheduleForJournal(schedule);
+                onNavigateRequested?.call('guru_journal_input');
+              } else {
+                onNavigateRequested?.call('siswa_schedule');
               }
             },
             secondaryActionLabel: 'Tutup',
@@ -574,7 +588,7 @@ class AppState extends ChangeNotifier {
       final userMap = res.data['user'] is Map<String, dynamic>
           ? res.data['user'] as Map<String, dynamic>
           : res.data as Map<String, dynamic>;
-      _currentUser = UserProfile.fromJson(userMap);
+      _currentUser = _parseUserProfile(userMap);
       _authStatus = AuthStatus.authenticated;
       notifyListeners();
       await loadInitialDataForCurrentRole();
@@ -656,13 +670,13 @@ class AppState extends ChangeNotifier {
     }
 
     if (dataMap['user'] is Map<String, dynamic>) {
-      _currentUser = UserProfile.fromJson(
+      _currentUser = _parseUserProfile(
         dataMap['user'] as Map<String, dynamic>,
       );
     } else {
       final meRes = await _apiService.fetchMe();
       if (meRes.success && meRes.data is Map<String, dynamic>) {
-        _currentUser = UserProfile.fromJson(
+        _currentUser = _parseUserProfile(
           meRes.data as Map<String, dynamic>,
         );
       }
@@ -714,6 +728,11 @@ class AppState extends ChangeNotifier {
 
     _studentSummary = const StudentAttendanceSummary();
     _homeroomSummary = const HomeroomAttendanceSummary();
+    _todayEvent = AcademicEventInfo.unconfigured();
+    _activeCycle = CycleType.putaran1;
+    _isScheduleLocked = false;
+    _currentDateLabel = '';
+    _currentTimeLabel = '';
     _pklStatus = PklStatus.inactive();
     _isKbmDisabledToday = false;
     _kbmDisabledBadgeLabel = null;
@@ -733,10 +752,23 @@ class AppState extends ChangeNotifier {
     _selectedJournalSchedule = null;
     _editingJournal = null;
     _teachingJournals = [];
+    _assignedClassrooms = [];
     _classrooms = [];
     _rooms = [];
     _subjects = [];
     _selectedHomeroomClassroomId = null;
+
+    _isLoadingDashboard = false;
+    _isLoadingSchedules = false;
+    _isLoadingHistory = false;
+    _isLoadingLeaves = false;
+    _isLoadingJournals = false;
+    _isLoadingJournalDetail = false;
+    _isLoadingRoster = false;
+    _isLoadingReferences = false;
+    _isLoadingHomeroomStudents = false;
+    _isLoadingCalendarEvents = false;
+    _isLoadingPklJournals = false;
 
     _dashboardError = null;
     _schedulesError = null;
@@ -746,6 +778,8 @@ class AppState extends ChangeNotifier {
     _journalDetailError = null;
     _rosterError = null;
     _referencesError = null;
+    _homeroomStudentsError = null;
+    _calendarEventsError = null;
     notifyListeners();
   }
 
@@ -860,7 +894,7 @@ class AppState extends ChangeNotifier {
               ),
             )
             .toList();
-        if (_todaySchedules.isNotEmpty) {
+        if (map['active_cycle'] == null && _todaySchedules.isNotEmpty) {
           _activeCycle = _todaySchedules.first.cycle;
         }
       }
@@ -882,6 +916,7 @@ class AppState extends ChangeNotifier {
           isHoliday: false,
           disableKbm: false,
           requiresAttendance: true,
+          isConfigured: true,
         );
       }
     }
@@ -1720,8 +1755,10 @@ class AppState extends ChangeNotifier {
     _homeroomStudentsError = null;
     notifyListeners();
 
+    // Always pass explicit classroomId (null loads all assigned classrooms so
+    // Guru BK multi-class chip counts remain accurate after pull-to-refresh).
     final res = await _apiService.fetchHomeroomStudents(
-      classroomId: classroomId ?? _selectedHomeroomClassroomId,
+      classroomId: classroomId,
     );
 
     if (!res.success) {
@@ -1808,6 +1845,36 @@ class AppState extends ChangeNotifier {
 
     final list = _extractList(res.data);
     _calendarEvents = list.map(AcademicEventInfo.fromJson).toList();
+
+    if (_currentUser?.role != UserRole.siswa) {
+      final nowWib = DateTime.now().toUtc().add(const Duration(hours: 7));
+      final todayWib = DateTime(nowWib.year, nowWib.month, nowWib.day);
+      AcademicEventInfo? matchedToday;
+      for (final event in _calendarEvents) {
+        if (event.startDate == null) continue;
+        final start = DateTime.tryParse(event.startDate!);
+        if (start == null) continue;
+        final end =
+            event.endDate != null ? DateTime.tryParse(event.endDate!) : start;
+        if (end == null) continue;
+        final sDate = DateTime(start.year, start.month, start.day);
+        final eDate = DateTime(end.year, end.month, end.day);
+        if (!todayWib.isBefore(sDate) && !todayWib.isAfter(eDate)) {
+          matchedToday = event;
+          break;
+        }
+      }
+      _todayEvent = matchedToday ??
+          const AcademicEventInfo(
+            title: 'Hari Sekolah Efektif (KBM Normal)',
+            category: 'effective_day',
+            categoryLabel: 'Hari Sekolah Efektif',
+            isHoliday: false,
+            disableKbm: false,
+            requiresAttendance: true,
+            isConfigured: true,
+          );
+    }
 
     _isLoadingCalendarEvents = false;
     notifyListeners();
@@ -1896,7 +1963,14 @@ class AppState extends ChangeNotifier {
     String? phone,
   }) async {
     final effectiveName = fullName ?? name ?? _currentUser?.name ?? '';
-    final effectivePhone = phone ?? _currentUser?.phone ?? '-';
+    final String? effectivePhone;
+    if (phone != null) {
+      final trimmed = phone.trim();
+      effectivePhone = trimmed == '-' ? '' : trimmed;
+    } else {
+      final existing = (_currentUser?.phone ?? '').trim();
+      effectivePhone = (existing.isNotEmpty && existing != '-') ? existing : null;
+    }
     final res = await _apiService.updateProfile(
       fullName: effectiveName,
       email: email,
@@ -1904,12 +1978,12 @@ class AppState extends ChangeNotifier {
     );
     if (res.success) {
       if (res.data is Map<String, dynamic>) {
-        _currentUser = UserProfile.fromJson(res.data as Map<String, dynamic>);
+        _currentUser = _parseUserProfile(res.data as Map<String, dynamic>);
       } else if (_currentUser != null) {
         _currentUser = _currentUser!.copyWith(
-          name: fullName,
+          name: effectiveName,
           email: email,
-          phone: phone,
+          phone: effectivePhone,
         );
       }
       notifyListeners();

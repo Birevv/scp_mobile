@@ -1,8 +1,12 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:scp_mobile/models/models.dart';
 import 'package:scp_mobile/screens/siswa/siswa_dashboard_screen.dart';
+import 'package:scp_mobile/services/api_service.dart';
 import 'package:scp_mobile/state/app_state.dart';
 
 void main() {
@@ -124,5 +128,41 @@ void main() {
 
     expect(find.textContaining('Jam aktif sekarang:'), findsNothing);
     expect(find.text('Sedang Berlangsung'), findsNothing);
+  });
+
+  test('fetchStudentDashboardData menyinkronkan active_cycle Putaran 2 meski today_schedules kosong', () async {
+    final mockClient = MockClient((request) async {
+      if (request.url.path.endsWith('/student/dashboard')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'message': 'OK',
+            'data': <String, dynamic>{
+              'student_name': 'Ahmad Fauzan',
+              'classroom': 'XII RPL 1',
+              'current_date': 'Sabtu, 19 Desember 2026',
+              'active_cycle': 'Putaran 2',
+              'today_schedules': <dynamic>[],
+              'pending_leave_count': 0,
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{'success': true, 'data': <String, dynamic>{}}),
+        200,
+      );
+    });
+
+    final state = AppState.forTesting(
+      user: siswaUser,
+      apiService: ApiService(client: mockClient),
+    );
+
+    expect(state.activeCycle, CycleType.putaran1);
+    await state.fetchStudentDashboardData();
+    expect(state.activeCycle, CycleType.putaran2);
+    expect(state.todaySchedules, isEmpty);
   });
 }

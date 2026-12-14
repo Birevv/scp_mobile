@@ -21,7 +21,6 @@ import 'screens/siswa/siswa_leave_status_screen.dart';
 import 'screens/siswa/siswa_pkl_journal_list_screen.dart';
 import 'screens/siswa/siswa_pkl_journal_input_screen.dart';
 import 'screens/guru/guru_dashboard_screen.dart';
-import 'screens/guru/guru_schedule_input_screen.dart';
 import 'screens/guru/guru_my_schedule_screen.dart';
 import 'screens/guru/guru_journal_input_screen.dart';
 import 'screens/guru/guru_journal_history_screen.dart';
@@ -125,6 +124,7 @@ class _ScpMainShellState extends State<ScpMainShell> {
   void initState() {
     super.initState();
     navigateToRoute = _navigateTo;
+    widget.state.onNavigateRequested = _navigateTo;
     _syncRouteWithAuthState();
   }
 
@@ -133,12 +133,21 @@ class _ScpMainShellState extends State<ScpMainShell> {
     if (navigateToRoute == _navigateTo) {
       navigateToRoute = null;
     }
+    if (widget.state.onNavigateRequested == _navigateTo) {
+      widget.state.onNavigateRequested = null;
+    }
     super.dispose();
   }
 
   @override
   void didUpdateWidget(covariant ScpMainShell oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.state != widget.state) {
+      if (oldWidget.state.onNavigateRequested == _navigateTo) {
+        oldWidget.state.onNavigateRequested = null;
+      }
+      widget.state.onNavigateRequested = _navigateTo;
+    }
     _syncRouteWithAuthState();
   }
 
@@ -447,13 +456,6 @@ class _ScpMainShellState extends State<ScpMainShell> {
         return GuruDashboardScreen(
           state: widget.state,
           onNavigate: _navigateTo,
-        );
-
-      case 'guru_schedule_input':
-        return GuruScheduleInputScreen(
-          state: widget.state,
-          onBack: _navigateBack,
-          onSuccess: () => _navigateTo('guru_my_schedule'),
         );
 
       case 'guru_my_schedule':

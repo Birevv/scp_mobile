@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_colors.dart';
@@ -287,44 +288,46 @@ class _SiswaScheduleScreenState extends State<SiswaScheduleScreen> {
                       ),
                       Row(
                         children: [
-                          // Tombol Uji Notifikasi 15 Menit (Demo UKK)
-                          InkWell(
-                            onTap: () => widget.state.triggerTestClassEndingNotification(
-                              context: context,
-                              onNavigateToSchedule: () {},
-                            ),
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppColors.brandAccent,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: AppColors.brandPrimary.withValues(alpha: 0.3),
-                                ),
+                          if (kDebugMode) ...[
+                            // Tombol Uji Notifikasi 15 Menit (hanya tampil di debug build)
+                            InkWell(
+                              onTap: () => widget.state.triggerTestClassEndingNotification(
+                                context: context,
+                                onNavigateToSchedule: () {},
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.notifications_active_rounded,
-                                    size: 13,
-                                    color: AppColors.brandPrimary,
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppColors.brandAccent,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: AppColors.brandPrimary.withValues(alpha: 0.3),
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Uji Notif 15m',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.notifications_active_rounded,
+                                      size: 13,
                                       color: AppColors.brandPrimary,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Uji Notif 15m',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.brandPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
+                            const SizedBox(width: 6),
+                          ],
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(

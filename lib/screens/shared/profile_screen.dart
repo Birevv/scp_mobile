@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_typography.dart';
@@ -26,6 +28,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = widget.state.currentUser;
     final nameCtrl = TextEditingController(text: user.name);
     final emailCtrl = TextEditingController(text: user.email);
+    final initialPhone = user.phone.trim();
+    final phoneCtrl = TextEditingController(
+      text: initialPhone == '-' ? '' : initialPhone,
+    );
 
     showModalBottomSheet<void>(
       context: context,
@@ -42,81 +48,97 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              Text('Perbarui Profil Pengguna', style: AppTypography.sectionTitle),
-              const SizedBox(height: 4),
-              Text(
-                'Sinkronisasi data nama dan email akun SCP Anda.',
-                style: AppTypography.caption,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text('Nama Lengkap', style: AppTypography.cardTitle),
-              const SizedBox(height: 6),
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.person_outline_rounded, size: 19),
+                Text('Perbarui Profil Pengguna', style: AppTypography.sectionTitle),
+                const SizedBox(height: 4),
+                Text(
+                  'Sinkronisasi data nama, email, dan nomor telepon akun SCP Anda.',
+                  style: AppTypography.caption,
                 ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text('Email Sekolah', style: AppTypography.cardTitle),
-              const SizedBox(height: 6),
-              TextField(
-                controller: emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.email_outlined, size: 19),
+                const SizedBox(height: AppSpacing.lg),
+                Text('Nama Lengkap', style: AppTypography.cardTitle),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.person_outline_rounded, size: 19),
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              PrimaryButton(
-                label: 'Simpan Perubahan',
-                icon: Icons.check_circle_outline_rounded,
-                onPressed: () async {
-                  if (nameCtrl.text.trim().isNotEmpty &&
-                      emailCtrl.text.trim().isNotEmpty) {
-                    final res = await widget.state.updateProfileOnServer(
-                      fullName: nameCtrl.text.trim(),
-                      email: emailCtrl.text.trim(),
-                    );
-                    if (ctx.mounted) {
-                      Navigator.pop(ctx);
+                const SizedBox(height: AppSpacing.md),
+                Text('Email Sekolah', style: AppTypography.cardTitle),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.email_outlined, size: 19),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text('Nomor Telepon (Opsional)', style: AppTypography.cardTitle),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    hintText: 'Contoh: 081234567890',
+                    prefixIcon: Icon(Icons.phone_outlined, size: 19),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                PrimaryButton(
+                  label: 'Simpan Perubahan',
+                  icon: Icons.check_circle_outline_rounded,
+                  onPressed: () async {
+                    if (nameCtrl.text.trim().isNotEmpty &&
+                        emailCtrl.text.trim().isNotEmpty) {
+                      final trimmedPhone = phoneCtrl.text.trim();
+                      final res = await widget.state.updateProfileOnServer(
+                        fullName: nameCtrl.text.trim(),
+                        email: emailCtrl.text.trim(),
+                        phone: trimmedPhone.isNotEmpty ? trimmedPhone : null,
+                      );
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                      }
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(res.success
+                              ? 'Profil berhasil diperbarui!'
+                              : res.message),
+                          backgroundColor: res.success
+                              ? AppColors.statusApprovedText
+                              : AppColors.statusRejectedText,
+                        ),
+                      );
                     }
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(res.success
-                            ? 'Profil berhasil diperbarui!'
-                            : res.message),
-                        backgroundColor: res.success
-                            ? AppColors.statusApprovedText
-                            : AppColors.statusRejectedText,
-                      ),
-                    );
-                  }
-                },
-              ),
-            ],
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
     ).whenComplete(() {
       nameCtrl.dispose();
       emailCtrl.dispose();
+      phoneCtrl.dispose();
     });
   }
 
@@ -308,6 +330,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = widget.state.currentUser;
+    final resolvedAvatarUrl =
+        widget.state.apiService.resolveMediaUrl(user.avatarUrl);
+    final bool isTest =
+        !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+    final bool hasNetAvatar = !isTest &&
+        resolvedAvatarUrl != null &&
+        resolvedAvatarUrl.startsWith('http');
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -318,7 +347,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               userName: 'Profil Saya',
               userSubtitle: '${user.name} • ${user.className}',
               badgeText: '${widget.state.activeCycle.label} Aktif',
-              avatarUrl: user.avatarUrl,
+              avatarUrl: resolvedAvatarUrl,
             ),
 
             Padding(
@@ -347,13 +376,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               child: CircleAvatar(
                                 radius: 30,
                                 backgroundColor: AppColors.lightIndigoBg,
-                                backgroundImage: user.avatarUrl.isNotEmpty
-                                    ? NetworkImage(user.avatarUrl)
+                                backgroundImage: hasNetAvatar
+                                    ? NetworkImage(resolvedAvatarUrl)
                                     : null,
-                                child: user.avatarUrl.isEmpty
+                                onBackgroundImageError:
+                                    hasNetAvatar ? (_, _) {} : null,
+                                child: !hasNetAvatar
                                     ? Text(
                                         user.name.isNotEmpty
-                                            ? user.name[0]
+                                            ? user.name[0].toUpperCase()
                                             : 'U',
                                         style: AppTypography.pageTitle.copyWith(
                                           color: AppColors.primaryIndigo,
@@ -448,7 +479,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             style: AppTypography.cardTitle,
                           ),
                           subtitle: Text(
-                            'Perbarui nama lengkap dan email akun',
+                            'Perbarui nama lengkap, email, dan nomor telepon',
                             style: AppTypography.caption,
                           ),
                           trailing: const Icon(

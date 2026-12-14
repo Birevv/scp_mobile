@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../constants/app_colors.dart';
@@ -35,7 +36,10 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
   DateTime _endDate = DateTime.now();
   TimeOfDay _leaveTime = const TimeOfDay(hour: 10, minute: 30);
 
+  static const int _maxAttachmentBytes = 2 * 1024 * 1024; // 2 MB
+
   XFile? _pickedFile;
+  Uint8List? _attachedBytes;
   String? _attachedFileName;
   bool _isSubmitting = false;
 
@@ -105,19 +109,33 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
         imageQuality: 85,
       );
       if (picked != null) {
-        setState(() {
-          _pickedFile = picked;
-          _attachedFileName = picked.name;
-        });
-        if (mounted) {
+        final bytes = await picked.readAsBytes();
+        if (!mounted) return;
+
+        if (bytes.lengthInBytes > _maxAttachmentBytes) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Foto bukti berhasil diambil: ${picked.name}'),
-              backgroundColor: AppColors.secondaryTeal,
-              duration: const Duration(seconds: 2),
+            const SnackBar(
+              content: Text(
+                'Ukuran foto bukti melebihi batas maksimal 2 MB. Silakan ambil foto ulang.',
+              ),
+              backgroundColor: AppColors.statusAlpa,
             ),
           );
+          return;
         }
+
+        setState(() {
+          _pickedFile = picked;
+          _attachedBytes = bytes;
+          _attachedFileName = picked.name;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Foto bukti berhasil diambil: ${picked.name}'),
+            backgroundColor: AppColors.secondaryTeal,
+            duration: const Duration(seconds: 2),
+          ),
+        );
       }
     } catch (e) {
       if (!mounted) return;
@@ -154,7 +172,8 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
       leaveTime:
           _selectedType.requiresLeaveTime ? _formattedLeaveTime : null,
       reason: _reasonController.text.trim(),
-      attachmentFilePath: _pickedFile?.path,
+      attachmentFilePath: _attachedBytes != null ? null : _pickedFile?.path,
+      attachmentBytes: _attachedBytes,
       attachmentFileName: _pickedFile?.name,
     );
 

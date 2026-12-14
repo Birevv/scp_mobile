@@ -359,12 +359,12 @@ class ApiService {
   Future<ApiResponse> updateProfile({
     required String fullName,
     required String email,
-    required String phone,
+    String? phone,
   }) =>
       put('/profile', {
         'full_name': fullName,
         'email': email,
-        'phone': phone,
+        'phone': ?phone,
       });
 
   /// Updates the authenticated user's password via `PUT /api/profile/password`.

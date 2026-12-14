@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_colors.dart';
@@ -306,43 +307,45 @@ class _SiswaDashboardScreenState extends State<SiswaDashboardScreen> {
                         ),
                         Row(
                           children: [
-                            InkWell(
-                              onTap: () => state.triggerTestClassEndingNotification(
-                                context: context,
-                                onNavigateToSchedule: () => onNavigate('siswa_schedule'),
-                              ),
-                              borderRadius: BorderRadius.circular(16),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: AppColors.brandAccent,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: AppColors.brandPrimary.withValues(alpha: 0.3),
-                                  ),
+                            if (kDebugMode) ...[
+                              InkWell(
+                                onTap: () => state.triggerTestClassEndingNotification(
+                                  context: context,
+                                  onNavigateToSchedule: () => onNavigate('siswa_schedule'),
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.notifications_active_rounded,
-                                      size: 12,
-                                      color: AppColors.brandPrimary,
+                                borderRadius: BorderRadius.circular(16),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.brandAccent,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: AppColors.brandPrimary.withValues(alpha: 0.3),
                                     ),
-                                    const SizedBox(width: 3),
-                                    Text(
-                                      'Uji Notif',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.notifications_active_rounded,
+                                        size: 12,
                                         color: AppColors.brandPrimary,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        'Uji Notif',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.brandPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 4),
+                              const SizedBox(width: 4),
+                            ],
                             TextButton(
                               onPressed: () => onNavigate('siswa_schedule'),
                               style: TextButton.styleFrom(

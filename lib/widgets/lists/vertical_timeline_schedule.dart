@@ -120,7 +120,12 @@ class VerticalTimelineSchedule extends StatelessWidget {
         final bool isTodayDay =
             effectiveDay.toLowerCase() == resolvedTodayName.toLowerCase();
 
+        final bool isKbmDisabled = !schedule.hasJournal && schedule.isKbmDisabled;
+        final String kbmBadgeLabel =
+            schedule.kbmDisabledBadgeLabel ?? schedule.statusLabel ?? 'Sedang PKL';
+
         final bool isExpired = !schedule.hasJournal &&
+            !isKbmDisabled &&
             isCycleActive &&
             (schedule.isExpired ||
                 (!isTodayDay &&
@@ -128,12 +133,14 @@ class VerticalTimelineSchedule extends StatelessWidget {
                         .copyWith(day: effectiveDay)
                         .isExpiredSchedule()));
         final bool isFuture = !schedule.hasJournal &&
+            !isKbmDisabled &&
             isCycleActive &&
             !isExpired &&
             (schedule.isFuture ||
                 !isTodayDay ||
                 schedule.copyWith(day: effectiveDay).isFutureSchedule());
         final bool canFill = !schedule.hasJournal &&
+            !isKbmDisabled &&
             isCycleActive &&
             !isFuture &&
             !isExpired &&
@@ -143,6 +150,8 @@ class VerticalTimelineSchedule extends StatelessWidget {
         Color nodeColor = AppColors.brandPrimary;
         if (schedule.hasJournal) {
           nodeColor = AppColors.statusSuccess;
+        } else if (isKbmDisabled) {
+          nodeColor = AppColors.secondaryTeal;
         } else if (!isCycleActive) {
           nodeColor = AppColors.textTertiary;
         } else if (isExpired) {
@@ -246,7 +255,9 @@ class VerticalTimelineSchedule extends StatelessWidget {
                       border: Border.all(
                         color: schedule.hasJournal
                             ? AppColors.statusSuccess.withValues(alpha: 0.35)
-                            : AppColors.border,
+                            : (isKbmDisabled
+                                ? AppColors.secondaryTeal.withValues(alpha: 0.45)
+                                : AppColors.border),
                         width: 1,
                       ),
                       boxShadow: [
@@ -444,6 +455,39 @@ class VerticalTimelineSchedule extends StatelessWidget {
                                     ],
                                   ),
                                 )
+                              else if (isKbmDisabled)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.lightTealBg,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.work_outline_rounded,
+                                        size: 13,
+                                        color: AppColors.secondaryTeal,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          kbmBadgeLabel,
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.secondaryTeal,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
                               else if (isExpired)
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -499,7 +543,31 @@ class VerticalTimelineSchedule extends StatelessWidget {
                                 ),
 
                               // Kontrol Aksi atau Indikator Tanggal Jadwal (Non-interaktif jika belum waktunya)
-                              if (canFill && onActionTap != null)
+                              if (isKbmDisabled)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.lightTealBg,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: AppColors.secondaryTeal
+                                          .withValues(alpha: 0.3),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Bebas Jurnal',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.secondaryTeal,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                )
+                              else if (canFill && onActionTap != null)
                                 Material(
                                   color: Colors.transparent,
                                   child: InkWell(
