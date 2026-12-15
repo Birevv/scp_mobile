@@ -346,6 +346,7 @@ class ApiService {
   Future<ApiResponse> login({
     required String loginIdentifier,
     required String password,
+    bool rememberMe = true,
   }) async {
     final res = await post(
       '/login',
@@ -354,6 +355,7 @@ class ApiService {
         'username': loginIdentifier,
         'identity_number': loginIdentifier,
         'password': password,
+        'remember_me': rememberMe,
       },
       isLogin: true,
     );

@@ -637,6 +637,7 @@ class AppState extends ChangeNotifier {
     final res = await _apiService.login(
       loginIdentifier: identifier.trim(),
       password: password,
+      rememberMe: rememberMe,
     );
 
     if (!res.success) {
@@ -676,10 +677,11 @@ class AppState extends ChangeNotifier {
     await _clearSessionData();
 
     _apiService.setAuthToken(token);
-    await _tokenStorage.saveToken(token);
     if (rememberMe) {
+      await _tokenStorage.saveToken(token);
       await _tokenStorage.saveUsername(identifier.trim());
     } else {
+      await _tokenStorage.deleteToken();
       await _tokenStorage.saveUsername(null);
     }
 
