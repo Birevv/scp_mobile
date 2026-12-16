@@ -14,6 +14,7 @@ import '../../widgets/cards/soft_card.dart';
 import '../../widgets/cards/data_state_view.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/attendance/attendance_status_toggle.dart';
+import '../../widgets/inputs/captured_photos_strip.dart';
 import '../../widgets/inputs/gps_status_banner.dart';
 
 class GuruJournalInputScreen extends StatefulWidget {
@@ -39,13 +40,15 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
   final _topicController = TextEditingController();
   final _notesController = TextEditingController();
 
-  XFile? _pickedPhoto;
-  Uint8List? _photoBytes;
-  String? _activityPhotoName;
-  String? _capturedTimestamp;
-  String? _capturedLocationSummary;
+  static const int _maxPhotos = 5;
+
+  final List<CapturedPhotoItem> _capturedPhotos = [];
+  List<String> _existingPhotoUrls = [];
+  bool _photosModified = false;
   bool _isProcessingPhoto = false;
   bool _isSubmitting = false;
+
+  int get _totalPhotoCount => _existingPhotoUrls.length + _capturedPhotos.length;
 
   GpsLocationData _location = const GpsLocationData();
   Future<GpsLocationData>? _locationFuture;
@@ -61,6 +64,7 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
     if (_isEditMode) {
       final journal = widget.editingJournal!;
       _activeJournal = journal;
+      _existingPhotoUrls = List<String>.from(journal.allPhotoUrls);
       _topicController.text = journal.topic;
       final existingNotes = (journal.notes ?? '').trim();
       _notesController.text = existingNotes == '-' ? '' : existingNotes;
@@ -123,6 +127,9 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
     final initialNotes = initialRawNotes == '-' ? '' : initialRawNotes;
     setState(() {
       _activeJournal = detail;
+      if (!_photosModified) {
+        _existingPhotoUrls = List<String>.from(detail.allPhotoUrls);
+      }
       if (_topicController.text == initialTopic && detail.topic.isNotEmpty) {
         _topicController.text = detail.topic;
       }
@@ -302,6 +309,16 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
   }
 
   Future<void> _pickPhoto([ImageSource source = ImageSource.camera]) async {
+    if (_totalPhotoCount >= _maxPhotos) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Maksimal $_maxPhotos bukti foto per jurnal mengajar.'),
+          backgroundColor: AppColors.statusWarning,
+        ),
+      );
+      return;
+    }
+
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
@@ -363,16 +380,23 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
 
       if (!mounted) return;
       setState(() {
-        _pickedPhoto = picked;
-        _photoBytes = finalBytes;
-        _activityPhotoName = finalName;
-        _capturedTimestamp = timestampLabel;
-        _capturedLocationSummary = locationSummary;
+        _capturedPhotos.add(
+          CapturedPhotoItem(
+            bytes: finalBytes,
+            filePath: picked.path,
+            fileName: finalName,
+            timestampLabel: timestampLabel,
+            locationSummary: locationSummary,
+          ),
+        );
+        _photosModified = true;
         _isProcessingPhoto = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Foto kegiatan kelas berhasil diambil: $finalName'),
+          content: Text(
+            'Foto kegiatan $_totalPhotoCount/$_maxPhotos berhasil diambil.',
+          ),
           backgroundColor: AppColors.secondaryTeal,
           duration: const Duration(seconds: 2),
         ),
@@ -398,14 +422,16 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
 
       setState(() => _isSubmitting = true);
 
+      final uploadFiles =
+          _capturedPhotos.map((p) => p.toUploadFile()).toList();
+
       final res = await widget.state.updateTeacherJournalData(
         journalId: journal.id,
         topic: _topicController.text.trim(),
         notes: _notesController.text.trim(),
         roster: _roster,
-        photoFilePath: _photoBytes != null ? null : _pickedPhoto?.path,
-        photoBytes: _photoBytes,
-        photoFileName: _activityPhotoName ?? _pickedPhoto?.name,
+        photos: uploadFiles.isNotEmpty ? uploadFiles : null,
+        existingPhotos: _photosModified ? _existingPhotoUrls : null,
       );
 
       if (!mounted) return;
@@ -464,11 +490,11 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
       return;
     }
 
-    if (_pickedPhoto == null) {
+    if (_capturedPhotos.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Bukti foto kegiatan mengajar wajib diambil secara realtime via kamera!',
+            'Minimal 1 bukti foto kegiatan mengajar wajib diambil secara realtime via kamera!',
           ),
           backgroundColor: AppColors.statusAlpa,
         ),
@@ -507,9 +533,7 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
       topic: _topicController.text.trim(),
       notes: _notesController.text.trim(),
       roster: _roster,
-      photoFilePath: _photoBytes != null ? null : _pickedPhoto?.path,
-      photoBytes: _photoBytes,
-      photoFileName: _activityPhotoName ?? _pickedPhoto?.name,
+      photos: _capturedPhotos.map((p) => p.toUploadFile()).toList(),
     );
 
     if (!mounted) return;
@@ -970,134 +994,31 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                           ],
                         ),
                       ),
-                    ] else if (_activityPhotoName != null) ...[
-                      if (_photoBytes != null) ...[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusMedium,
-                          ),
-                          child: Container(
-                            height: 200,
-                            width: double.infinity,
-                            color: const Color(0xFF020617),
-                            child: Image.memory(
-                              _photoBytes!,
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                      ],
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: AppColors.alertGreenBg,
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusMedium,
-                          ),
-                          border: Border.all(
-                            color: AppColors.statusHadir.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.photo_camera_back,
-                              color: AppColors.statusHadir,
-                              size: 28,
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _capturedTimestamp ?? _activityPhotoName!,
-                                    style: AppTypography.smallHint.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: const Color(0xFF065F46),
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _capturedLocationSummary ??
-                                        (_isEditMode
-                                            ? 'Foto baru siap menggantikan foto sebelumnya'
-                                            : 'Foto kamera realtime kegiatan terlampir'),
-                                    style: AppTypography.microBadge.copyWith(
-                                      color: AppColors.textSecondary,
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: AppColors.statusAlpa,
-                              ),
-                              tooltip: 'Hapus foto sementara',
-                              onPressed: () => setState(() {
-                                _pickedPhoto = null;
-                                _photoBytes = null;
-                                _activityPhotoName = null;
-                                _capturedTimestamp = null;
-                                _capturedLocationSummary = null;
-                              }),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ] else if (_isEditMode &&
-                        journal != null &&
-                        journal.photoUrl != null &&
-                        journal.photoUrl!.isNotEmpty) ...[
-                      OnDemandPhotoCard(
-                        apiService: widget.state.apiService,
-                        rawPhotoUrl: journal.photoUrl!,
-                        title: 'Foto dokumentasi tersimpan',
-                        compact: true,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 44,
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(
-                              color: AppColors.primaryIndigo,
-                              width: 1.5,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                AppSpacing.radiusMedium,
-                              ),
-                            ),
-                          ),
-                          icon: const Icon(
-                            Icons.camera_alt_rounded,
-                            color: AppColors.primaryIndigo,
-                            size: 20,
-                          ),
-                          label: Text(
-                            'Ambil Ulang Foto (Kamera Realtime)',
-                            style: AppTypography.labelButton.copyWith(
-                              color: AppColors.primaryIndigo,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          onPressed: _isProcessingPhoto
-                              ? null
-                              : () => _pickPhoto(ImageSource.camera),
-                        ),
-                      ),
                     ] else ...[
+                      if (_capturedPhotos.isNotEmpty) ...[
+                        CapturedPhotosStrip(
+                          photos: _capturedPhotos,
+                          maxPhotos: _maxPhotos - _existingPhotoUrls.length,
+                          onRemove: (idx) => setState(() {
+                            _capturedPhotos.removeAt(idx);
+                            _photosModified = true;
+                          }),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
+                      if (_isEditMode && _existingPhotoUrls.isNotEmpty) ...[
+                        OnDemandPhotoGallery(
+                          apiService: widget.state.apiService,
+                          photoUrls: _existingPhotoUrls,
+                          title: 'Foto dokumentasi tersimpan',
+                          compact: true,
+                          onRemoveAt: (idx) => setState(() {
+                            _existingPhotoUrls.removeAt(idx);
+                            _photosModified = true;
+                          }),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
                       SizedBox(
                         width: double.infinity,
                         height: 44,
@@ -1119,14 +1040,19 @@ class _GuruJournalInputScreenState extends State<GuruJournalInputScreen> {
                             size: 20,
                           ),
                           label: Text(
-                            'Ambil Foto Kegiatan (Kamera Realtime)',
+                            _totalPhotoCount >= _maxPhotos
+                                ? 'Batas Maksimal $_maxPhotos Foto Tercapai'
+                                : (_totalPhotoCount > 0
+                                    ? 'Tambah Foto Kegiatan ($_totalPhotoCount/$_maxPhotos)'
+                                    : 'Ambil Foto Kegiatan (Kamera Realtime)'),
                             style: AppTypography.labelButton.copyWith(
                               color: AppColors.primaryIndigo,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          onPressed: _isProcessingPhoto
+                          onPressed: (_isProcessingPhoto ||
+                                  _totalPhotoCount >= _maxPhotos)
                               ? null
                               : () => _pickPhoto(ImageSource.camera),
                         ),

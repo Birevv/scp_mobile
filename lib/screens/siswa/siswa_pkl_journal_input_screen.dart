@@ -13,6 +13,7 @@ import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/cards/on_demand_photo_card.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/headers/header_with_gradient.dart';
+import '../../widgets/inputs/captured_photos_strip.dart';
 import '../../widgets/inputs/gps_status_banner.dart';
 
 class SiswaPklJournalInputScreen extends StatefulWidget {
@@ -43,16 +44,18 @@ class _SiswaPklJournalInputScreenState
   final _activityController = TextEditingController();
   final _notesController = TextEditingController();
 
+  static const int _maxPhotos = 5;
+
   late DateTime _selectedDate;
   String _selectedStatus = 'Hadir';
   String _selectedWorkMode = 'WFO';
-  XFile? _pickedPhoto;
-  Uint8List? _photoBytes;
-  String? _watermarkedFileName;
-  String? _capturedTimestamp;
-  String? _capturedLocationSummary;
+  final List<CapturedPhotoItem> _capturedPhotos = [];
+  List<String> _existingPhotoUrls = [];
+  bool _photosModified = false;
   bool _isProcessingPhoto = false;
   bool _isSubmitting = false;
+
+  int get _totalPhotoCount => _existingPhotoUrls.length + _capturedPhotos.length;
 
   GpsLocationData _location = const GpsLocationData();
   Future<GpsLocationData>? _locationFuture;
@@ -70,6 +73,7 @@ class _SiswaPklJournalInputScreenState
       _workplaceController.text = j.workplaceName ?? '';
       _activityController.text = j.activityDescription;
       _notesController.text = j.notes ?? '';
+      _existingPhotoUrls = List<String>.from(j.allPhotoUrls);
     } else {
       _selectedDate = widget.initialDate ?? DateTime.now();
       _workplaceController.text =
@@ -140,6 +144,16 @@ class _SiswaPklJournalInputScreenState
   }
 
   Future<void> _capturePhoto() async {
+    if (_totalPhotoCount >= _maxPhotos) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Maksimal $_maxPhotos bukti foto per jurnal PKL.'),
+          backgroundColor: AppColors.statusWarning,
+        ),
+      );
+      return;
+    }
+
     try {
       final picker = ImagePicker();
       final photo = await picker.pickImage(
@@ -200,11 +214,16 @@ class _SiswaPklJournalInputScreenState
 
       if (!mounted) return;
       setState(() {
-        _pickedPhoto = photo;
-        _photoBytes = finalBytes;
-        _watermarkedFileName = finalName;
-        _capturedTimestamp = timestampLabel;
-        _capturedLocationSummary = locationSummary;
+        _capturedPhotos.add(
+          CapturedPhotoItem(
+            bytes: finalBytes,
+            filePath: photo.path,
+            fileName: finalName,
+            timestampLabel: timestampLabel,
+            locationSummary: locationSummary,
+          ),
+        );
+        _photosModified = true;
         _isProcessingPhoto = false;
       });
     } catch (e) {
@@ -222,7 +241,7 @@ class _SiswaPklJournalInputScreenState
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    if (!_isEditMode && _selectedStatus == 'Hadir' && _pickedPhoto == null) {
+    if (!_isEditMode && _selectedStatus == 'Hadir' && _capturedPhotos.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Bukti foto kegiatan PKL wajib diambil saat status Hadir.'),
@@ -234,6 +253,8 @@ class _SiswaPklJournalInputScreenState
 
     setState(() => _isSubmitting = true);
 
+    final uploadFiles = _capturedPhotos.map((p) => p.toUploadFile()).toList();
+
     final res = _isEditMode
         ? await widget.state.updateStudentPklJournal(
             id: widget.editingJournal!.id,
@@ -242,9 +263,8 @@ class _SiswaPklJournalInputScreenState
             workplaceName: _workplaceController.text.trim(),
             activityDescription: _activityController.text.trim(),
             notes: _notesController.text.trim(),
-            photoFilePath: _photoBytes != null ? null : _pickedPhoto?.path,
-            photoBytes: _photoBytes,
-            photoFileName: _watermarkedFileName ?? _pickedPhoto?.name,
+            photos: uploadFiles.isNotEmpty ? uploadFiles : null,
+            existingPhotos: _photosModified ? _existingPhotoUrls : null,
           )
         : await widget.state.submitStudentPklJournal(
             date: _selectedDate,
@@ -253,9 +273,7 @@ class _SiswaPklJournalInputScreenState
             workplaceName: _workplaceController.text.trim(),
             activityDescription: _activityController.text.trim(),
             notes: _notesController.text.trim(),
-            photoFilePath: _photoBytes != null ? null : _pickedPhoto?.path,
-            photoBytes: _photoBytes,
-            photoFileName: _watermarkedFileName ?? _pickedPhoto?.name,
+            photos: uploadFiles.isNotEmpty ? uploadFiles : null,
           );
 
     if (!mounted) return;
@@ -499,7 +517,7 @@ class _SiswaPklJournalInputScreenState
 
                           const SizedBox(height: AppSpacing.lg),
                           Text(
-                            'Bukti Foto Kegiatan PKL (Realtime)',
+                            'Bukti Foto Kegiatan PKL (Realtime, Maks. $_maxPhotos Foto)',
                             style: AppTypography.cardTitle,
                           ),
                           const SizedBox(height: AppSpacing.xs),
@@ -541,48 +559,28 @@ class _SiswaPklJournalInputScreenState
                               ),
                             ),
                             const SizedBox(height: AppSpacing.sm),
-                          ] else if (_photoBytes != null) ...[
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                height: 200,
-                                width: double.infinity,
-                                color: const Color(0xFF020617),
-                                child: Image.memory(
-                                  _photoBytes!,
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
+                          ],
+                          if (_capturedPhotos.isNotEmpty) ...[
+                            CapturedPhotosStrip(
+                              photos: _capturedPhotos,
+                              maxPhotos: _maxPhotos - _existingPhotoUrls.length,
+                              onRemove: (idx) => setState(() {
+                                _capturedPhotos.removeAt(idx);
+                                _photosModified = true;
+                              }),
                             ),
-                            if (_capturedTimestamp != null ||
-                                _capturedLocationSummary != null) ...[
-                              const SizedBox(height: 6),
-                              if (_capturedTimestamp != null)
-                                Text(
-                                  _capturedTimestamp!,
-                                  style: AppTypography.smallHint.copyWith(
-                                    fontFamily: 'monospace',
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              if (_capturedLocationSummary != null)
-                                Text(
-                                  _capturedLocationSummary!,
-                                  style: AppTypography.smallHint.copyWith(
-                                    fontFamily: 'monospace',
-                                    fontSize: 11,
-                                  ),
-                                ),
-                            ],
                             const SizedBox(height: AppSpacing.sm),
-                          ] else if (_isEditMode &&
-                              widget.editingJournal?.photoUrl != null &&
-                              widget.editingJournal!.photoUrl!.isNotEmpty) ...[
-                            OnDemandPhotoCard(
+                          ],
+                          if (_isEditMode && _existingPhotoUrls.isNotEmpty) ...[
+                            OnDemandPhotoGallery(
                               apiService: widget.state.apiService,
-                              rawPhotoUrl: widget.editingJournal!.photoUrl!,
+                              photoUrls: _existingPhotoUrls,
                               title: 'Foto Tersimpan Sebelumnya',
                               compact: true,
+                              onRemoveAt: (idx) => setState(() {
+                                _existingPhotoUrls.removeAt(idx);
+                                _photosModified = true;
+                              }),
                             ),
                             const SizedBox(height: AppSpacing.sm),
                           ],
@@ -590,13 +588,17 @@ class _SiswaPklJournalInputScreenState
                             width: double.infinity,
                             height: 44,
                             child: OutlinedButton.icon(
-                              onPressed:
-                                  _isProcessingPhoto ? null : _capturePhoto,
+                              onPressed: (_isProcessingPhoto ||
+                                      _totalPhotoCount >= _maxPhotos)
+                                  ? null
+                                  : _capturePhoto,
                               icon: const Icon(Icons.camera_alt_rounded),
                               label: Text(
-                                _photoBytes != null
-                                    ? 'Ambil Ulang Foto Kamera'
-                                    : 'Ambil Foto Kegiatan PKL',
+                                _totalPhotoCount >= _maxPhotos
+                                    ? 'Batas Maksimal $_maxPhotos Foto Tercapai'
+                                    : (_totalPhotoCount > 0
+                                        ? 'Tambah Foto Kamera ($_totalPhotoCount/$_maxPhotos)'
+                                        : 'Ambil Foto Kegiatan PKL'),
                               ),
                             ),
                           ),

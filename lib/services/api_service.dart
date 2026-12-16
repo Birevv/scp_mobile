@@ -5,6 +5,21 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:path/path.dart' as p;
 
+class PhotoUploadFile {
+  final String? filePath;
+  final Uint8List? bytes;
+  final String fileName;
+
+  const PhotoUploadFile({
+    this.filePath,
+    this.bytes,
+    required this.fileName,
+  });
+
+  bool get hasPayload =>
+      bytes != null || (filePath != null && filePath!.isNotEmpty);
+}
+
 class ApiResponse {
   final bool success;
   final int statusCode;
@@ -285,14 +300,42 @@ class ApiService {
     String? filePath,
     Uint8List? fileBytes,
     String? fileName,
-    Duration timeout = const Duration(seconds: 45),
+    String? filesField,
+    List<PhotoUploadFile>? files,
+    Duration timeout = const Duration(seconds: 60),
   }) async {
     try {
       final request = http.MultipartRequest('POST', _uri(path));
       request.headers.addAll(_headers(isJson: false));
       request.fields.addAll(fields);
 
-      if (fileField != null) {
+      if (filesField != null && files != null && files.isNotEmpty) {
+        for (var i = 0; i < files.length; i++) {
+          final item = files[i];
+          if (!item.hasPayload) continue;
+          final fieldName = '$filesField[$i]';
+          final mediaType = _resolveMediaType(item.fileName, item.filePath);
+          if (item.bytes != null) {
+            request.files.add(
+              http.MultipartFile.fromBytes(
+                fieldName,
+                item.bytes!,
+                filename: item.fileName,
+                contentType: mediaType,
+              ),
+            );
+          } else if (item.filePath != null && item.filePath!.isNotEmpty) {
+            request.files.add(
+              await http.MultipartFile.fromPath(
+                fieldName,
+                item.filePath!,
+                filename: item.fileName,
+                contentType: mediaType,
+              ),
+            );
+          }
+        }
+      } else if (fileField != null) {
         final mediaType = _resolveMediaType(fileName, filePath);
         if (fileBytes != null) {
           request.files.add(
@@ -480,6 +523,7 @@ class ApiService {
     String? attachmentFilePath,
     Uint8List? attachmentBytes,
     String? attachmentFileName,
+    List<PhotoUploadFile>? attachmentPhotos,
   }) {
     final fields = <String, String>{
       'start_date': startDate,
@@ -488,6 +532,15 @@ class ApiService {
       if (leaveTime != null && leaveTime.isNotEmpty) 'leave_time': leaveTime,
       'description': description,
     };
+
+    if (attachmentPhotos != null && attachmentPhotos.isNotEmpty) {
+      return postMultipart(
+        '/student/leave-requests',
+        fields: fields,
+        filesField: 'attachment_photos',
+        files: attachmentPhotos,
+      );
+    }
 
     if (attachmentFilePath != null || attachmentBytes != null) {
       return postMultipart(
@@ -531,6 +584,7 @@ class ApiService {
     String? photoFilePath,
     Uint8List? photoBytes,
     String? photoFileName,
+    List<PhotoUploadFile>? photos,
   }) {
     final fields = <String, String>{
       'date': date,
@@ -541,6 +595,15 @@ class ApiService {
       'activity_description': activityDescription,
       if (notes != null) 'notes': notes.trim(),
     };
+
+    if (photos != null && photos.isNotEmpty) {
+      return postMultipart(
+        '/student/pkl-journals',
+        fields: fields,
+        filesField: 'activity_photos',
+        files: photos,
+      );
+    }
 
     if (photoFilePath != null || photoBytes != null) {
       return postMultipart(
@@ -566,6 +629,8 @@ class ApiService {
     String? photoFilePath,
     Uint8List? photoBytes,
     String? photoFileName,
+    List<PhotoUploadFile>? photos,
+    List<String>? existingPhotos,
   }) {
     final fields = <String, String>{
       'status': status,
@@ -575,6 +640,31 @@ class ApiService {
       'activity_description': activityDescription,
       if (notes != null) 'notes': notes.trim(),
     };
+
+    final hasMultiPhotos = photos != null && photos.isNotEmpty;
+    final hasExistingList = existingPhotos != null;
+
+    if (hasMultiPhotos || hasExistingList) {
+      final multipartFields = <String, String>{
+        '_method': 'PUT',
+        ...fields,
+      };
+      if (existingPhotos != null) {
+        if (existingPhotos.isEmpty) {
+          multipartFields['existing_photos[0]'] = '';
+        } else {
+          for (var i = 0; i < existingPhotos.length; i++) {
+            multipartFields['existing_photos[$i]'] = existingPhotos[i];
+          }
+        }
+      }
+      return postMultipart(
+        '/student/pkl-journals/$id',
+        fields: multipartFields,
+        filesField: hasMultiPhotos ? 'activity_photos' : null,
+        files: photos,
+      );
+    }
 
     if (photoFilePath != null || photoBytes != null) {
       return postMultipart(
@@ -655,6 +745,7 @@ class ApiService {
     String? photoFilePath,
     Uint8List? photoBytes,
     String? photoFileName,
+    List<PhotoUploadFile>? photos,
   }) {
     final fields = <String, String>{
       'schedule_id': scheduleId,
@@ -670,6 +761,15 @@ class ApiService {
       if (att['notes'] != null && att['notes'].toString().isNotEmpty) {
         fields['attendances[$i][notes]'] = att['notes'].toString();
       }
+    }
+
+    if (photos != null && photos.isNotEmpty) {
+      return postMultipart(
+        '/teacher/journals',
+        fields: fields,
+        filesField: 'activity_photos',
+        files: photos,
+      );
     }
 
     return postMultipart(
@@ -693,11 +793,15 @@ class ApiService {
     String? photoFilePath,
     Uint8List? photoBytes,
     String? photoFileName,
+    List<PhotoUploadFile>? photos,
+    List<String>? existingPhotos,
   }) {
+    final hasMultiPhotos = photos != null && photos.isNotEmpty;
+    final hasExistingList = existingPhotos != null;
     final hasNewPhoto =
         (photoFilePath != null && photoFilePath.isNotEmpty) || photoBytes != null;
 
-    if (hasNewPhoto) {
+    if (hasMultiPhotos || hasExistingList || hasNewPhoto) {
       final fields = <String, String>{
         'teaching_material': teachingMaterial,
         'notes': notes,
@@ -712,6 +816,25 @@ class ApiService {
             fields['attendances[$i][notes]'] = att['notes'].toString();
           }
         }
+      }
+
+      if (existingPhotos != null) {
+        if (existingPhotos.isEmpty) {
+          fields['existing_photos[0]'] = '';
+        } else {
+          for (var i = 0; i < existingPhotos.length; i++) {
+            fields['existing_photos[$i]'] = existingPhotos[i];
+          }
+        }
+      }
+
+      if (hasMultiPhotos || hasExistingList) {
+        return postMultipart(
+          '/teacher/journals/$journalId',
+          fields: fields,
+          filesField: hasMultiPhotos ? 'activity_photos' : null,
+          files: photos,
+        );
       }
 
       return postMultipart(

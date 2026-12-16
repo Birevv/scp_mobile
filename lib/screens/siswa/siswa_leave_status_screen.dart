@@ -8,6 +8,7 @@ import '../../widgets/headers/scp_page_header.dart';
 import '../../widgets/buttons/pill_button.dart';
 import '../../widgets/buttons/primary_button.dart';
 import '../../widgets/lists/leave_request_card.dart';
+import '../../widgets/cards/on_demand_photo_card.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/cards/data_state_view.dart';
 import '../../widgets/navigation/list_pagination_bar.dart';
@@ -460,7 +461,15 @@ class _SiswaLeaveStatusScreenState extends State<SiswaLeaveStatusScreen> {
                   ),
                 ),
               ],
-              if (req.documentName != null) ...[
+              if (req.allDocumentUrls.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                OnDemandPhotoGallery(
+                  apiService: widget.state.apiService,
+                  photoUrls: req.allDocumentUrls,
+                  title: 'Lampiran Bukti Izin',
+                  compact: true,
+                ),
+              ] else if (req.documentName != null) ...[
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [

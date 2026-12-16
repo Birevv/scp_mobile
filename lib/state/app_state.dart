@@ -1026,6 +1026,7 @@ class AppState extends ChangeNotifier {
     String? photoFilePath,
     Uint8List? photoBytes,
     String? photoFileName,
+    List<PhotoUploadFile>? photos,
   }) async {
     final res = await _apiService.storeStudentPklJournal(
       date: DateFormat('yyyy-MM-dd').format(date),
@@ -1037,6 +1038,7 @@ class AppState extends ChangeNotifier {
       photoFilePath: photoFilePath,
       photoBytes: photoBytes,
       photoFileName: photoFileName,
+      photos: photos,
     );
 
     if (res.success) {
@@ -1058,6 +1060,8 @@ class AppState extends ChangeNotifier {
     String? photoFilePath,
     Uint8List? photoBytes,
     String? photoFileName,
+    List<PhotoUploadFile>? photos,
+    List<String>? existingPhotos,
   }) async {
     final res = await _apiService.updateStudentPklJournal(
       id: id,
@@ -1069,6 +1073,8 @@ class AppState extends ChangeNotifier {
       photoFilePath: photoFilePath,
       photoBytes: photoBytes,
       photoFileName: photoFileName,
+      photos: photos,
+      existingPhotos: existingPhotos,
     );
 
     if (res.success) {
@@ -1215,6 +1221,7 @@ class AppState extends ChangeNotifier {
     String? attachmentFilePath,
     Uint8List? attachmentBytes,
     String? attachmentFileName,
+    List<PhotoUploadFile>? attachmentPhotos,
   }) async {
     final res = await _apiService.storeStudentLeaveRequest(
       startDate: DateFormat('yyyy-MM-dd').format(startDate),
@@ -1225,6 +1232,7 @@ class AppState extends ChangeNotifier {
       attachmentFilePath: attachmentFilePath,
       attachmentBytes: attachmentBytes,
       attachmentFileName: attachmentFileName,
+      attachmentPhotos: attachmentPhotos,
     );
 
     if (res.success) {
@@ -1560,6 +1568,7 @@ class AppState extends ChangeNotifier {
     String? photoFilePath,
     Uint8List? photoBytes,
     String? photoFileName,
+    List<PhotoUploadFile>? photos,
     DateTime? submittedAt,
   }) async {
     final targetSchedule = (_selectedJournalSchedule?.id == scheduleId
@@ -1596,6 +1605,7 @@ class AppState extends ChangeNotifier {
       photoFilePath: photoFilePath,
       photoBytes: photoBytes,
       photoFileName: photoFileName,
+      photos: photos,
     );
 
     if (res.success) {
@@ -1697,6 +1707,8 @@ class AppState extends ChangeNotifier {
     String? photoFilePath,
     Uint8List? photoBytes,
     String? photoFileName,
+    List<PhotoUploadFile>? photos,
+    List<String>? existingPhotos,
   }) async {
     final attendancesPayload = roster
         .map(
@@ -1716,6 +1728,8 @@ class AppState extends ChangeNotifier {
       photoFilePath: photoFilePath,
       photoBytes: photoBytes,
       photoFileName: photoFileName,
+      photos: photos,
+      existingPhotos: existingPhotos,
     );
 
     if (res.success) {

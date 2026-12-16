@@ -626,6 +626,7 @@ class LeaveRequest {
   final String? leaveTime;
   final String reason;
   final String? documentPath;
+  final List<String> documentPaths;
   final String? documentName;
   final LeaveStatus status;
   final String? rejectReason;
@@ -644,12 +645,21 @@ class LeaveRequest {
     this.leaveTime,
     required this.reason,
     this.documentPath,
+    this.documentPaths = const [],
     this.documentName,
     this.status = LeaveStatus.pending,
     this.rejectReason,
     required this.submittedAt,
     this.verifiedBy = '',
   });
+
+  List<String> get allDocumentUrls {
+    if (documentPaths.isNotEmpty) return documentPaths;
+    if (documentPath != null && documentPath!.isNotEmpty) {
+      return [documentPath!];
+    }
+    return const [];
+  }
 
   String? get rejectionNote => rejectReason;
 
@@ -662,6 +672,7 @@ class LeaveRequest {
     String? rejectReason,
     String? verifiedBy,
     String? documentPath,
+    List<String>? documentPaths,
     String? documentName,
   }) {
     return LeaveRequest(
@@ -676,6 +687,7 @@ class LeaveRequest {
       leaveTime: leaveTime,
       reason: reason,
       documentPath: documentPath ?? this.documentPath,
+      documentPaths: documentPaths ?? this.documentPaths,
       documentName: documentName ?? this.documentName,
       status: status ?? this.status,
       rejectReason: rejectReason ?? this.rejectReason,
@@ -697,8 +709,19 @@ class LeaveRequest {
         ? json['leave_info'] as Map<String, dynamic>
         : json;
 
+    final rawUrls = leaveInfoMap['attachment_urls'] ?? json['attachment_urls'];
+    final parsedUrls = rawUrls is List
+        ? rawUrls
+            .map((e) => e?.toString() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : <String>[];
     final attachmentUrl =
-        (leaveInfoMap['attachment_url'] ?? json['attachment_url'])?.toString();
+        (leaveInfoMap['attachment_url'] ?? json['attachment_url'])?.toString() ??
+            (parsedUrls.isNotEmpty ? parsedUrls.first : null);
+    if (parsedUrls.isEmpty && attachmentUrl != null && attachmentUrl.isNotEmpty) {
+      parsedUrls.add(attachmentUrl);
+    }
 
     return LeaveRequest(
       id: (json['id'] ?? '').toString(),
@@ -730,6 +753,7 @@ class LeaveRequest {
       reason:
           (leaveInfoMap['description'] ?? json['description'] ?? '').toString(),
       documentPath: attachmentUrl,
+      documentPaths: parsedUrls,
       documentName:
           attachmentUrl != null && attachmentUrl.isNotEmpty
               ? p.url.basename(Uri.tryParse(attachmentUrl)?.path ?? attachmentUrl)
@@ -1062,6 +1086,7 @@ class TeachingJournal {
   final String topic;
   final String? notes;
   final String? photoUrl;
+  final List<String> photoUrls;
   final CycleType cycle;
   final int totalStudents;
   final int presentCount;
@@ -1082,6 +1107,7 @@ class TeachingJournal {
     required this.topic,
     this.notes,
     this.photoUrl,
+    this.photoUrls = const [],
     this.cycle = CycleType.putaran1,
     required this.totalStudents,
     required this.presentCount,
@@ -1090,6 +1116,12 @@ class TeachingJournal {
     this.absentCount = 0,
     this.attendances = const [],
   });
+
+  List<String> get allPhotoUrls {
+    if (photoUrls.isNotEmpty) return photoUrls;
+    if (photoUrl != null && photoUrl!.isNotEmpty) return [photoUrl!];
+    return const [];
+  }
 
   factory TeachingJournal.fromJson(
     Map<String, dynamic> json, {
@@ -1120,6 +1152,20 @@ class TeachingJournal {
             )
             .toList()
         : const <StudentAttendance>[];
+    final rawPhotoUrls = json['activity_photo_urls'];
+    final parsedPhotoUrls = rawPhotoUrls is List
+        ? rawPhotoUrls
+            .map((e) => e?.toString() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : <String>[];
+    final singlePhotoUrl = json['activity_photo_url']?.toString() ??
+        (parsedPhotoUrls.isNotEmpty ? parsedPhotoUrls.first : null);
+    if (parsedPhotoUrls.isEmpty &&
+        singlePhotoUrl != null &&
+        singlePhotoUrl.isNotEmpty) {
+      parsedPhotoUrls.add(singlePhotoUrl);
+    }
     return TeachingJournal(
       id: (json['id'] ?? '').toString(),
       scheduleId: (json['schedule_id'] ?? '').toString(),
@@ -1131,7 +1177,8 @@ class TeachingJournal {
       teacherName: teacherName,
       topic: (json['teaching_material'] ?? '').toString(),
       notes: json['notes']?.toString(),
-      photoUrl: json['activity_photo_url']?.toString(),
+      photoUrl: singlePhotoUrl,
+      photoUrls: parsedPhotoUrls,
       cycle: CycleType.fromString(json['cycle_type']?.toString()),
       totalStudents: total,
       presentCount: present,
@@ -1248,6 +1295,7 @@ class PklJournal {
   final String activityDescription;
   final String? notes;
   final String? photoUrl;
+  final List<String> photoUrls;
   final String? classroomName;
   final String? eventTitle;
   final DateTime? submittedAt;
@@ -1264,6 +1312,7 @@ class PklJournal {
     required this.activityDescription,
     this.notes,
     this.photoUrl,
+    this.photoUrls = const [],
     this.classroomName,
     this.eventTitle,
     this.submittedAt,
@@ -1278,8 +1327,28 @@ class PklJournal {
     return !DateTime.now().isAfter(deadline);
   }
 
+  List<String> get allPhotoUrls {
+    if (photoUrls.isNotEmpty) return photoUrls;
+    if (photoUrl != null && photoUrl!.isNotEmpty) return [photoUrl!];
+    return const [];
+  }
+
   factory PklJournal.fromJson(Map<String, dynamic> json) {
     final rawDate = (json['date'] ?? '').toString();
+    final rawPhotoUrls = json['activity_photo_urls'];
+    final parsedPhotoUrls = rawPhotoUrls is List
+        ? rawPhotoUrls
+            .map((e) => e?.toString() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : <String>[];
+    final singlePhotoUrl = json['activity_photo_url']?.toString() ??
+        (parsedPhotoUrls.isNotEmpty ? parsedPhotoUrls.first : null);
+    if (parsedPhotoUrls.isEmpty &&
+        singlePhotoUrl != null &&
+        singlePhotoUrl.isNotEmpty) {
+      parsedPhotoUrls.add(singlePhotoUrl);
+    }
     return PklJournal(
       id: (json['id'] ?? '').toString(),
       date: rawDate,
@@ -1291,7 +1360,8 @@ class PklJournal {
       workplaceName: json['workplace_name']?.toString(),
       activityDescription: (json['activity_description'] ?? '').toString(),
       notes: json['notes']?.toString(),
-      photoUrl: json['activity_photo_url']?.toString(),
+      photoUrl: singlePhotoUrl,
+      photoUrls: parsedPhotoUrls,
       classroomName: json['classroom_name']?.toString(),
       eventTitle: json['event_title']?.toString(),
       submittedAt: json['submitted_at'] != null

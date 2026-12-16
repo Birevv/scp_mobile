@@ -241,3 +241,135 @@ class _OnDemandPhotoCardState extends State<OnDemandPhotoCard> {
     );
   }
 }
+
+/// Galeri foto on-demand untuk menampilkan 1 hingga 5 bukti foto.
+/// Jika hanya ada 1 foto, langsung merender [OnDemandPhotoCard] standar.
+/// Jika lebih dari 1 foto, menampilkan pemilih nomor foto tanpa mengunduh gambar sebelum diminta.
+class OnDemandPhotoGallery extends StatefulWidget {
+  final ApiService apiService;
+  final List<String> photoUrls;
+  final String title;
+  final bool compact;
+  final ValueChanged<int>? onRemoveAt;
+
+  const OnDemandPhotoGallery({
+    super.key,
+    required this.apiService,
+    required this.photoUrls,
+    this.title = 'Bukti Foto',
+    this.compact = false,
+    this.onRemoveAt,
+  });
+
+  @override
+  State<OnDemandPhotoGallery> createState() => _OnDemandPhotoGalleryState();
+}
+
+class _OnDemandPhotoGalleryState extends State<OnDemandPhotoGallery> {
+  int _activeIndex = 0;
+
+  @override
+  void didUpdateWidget(covariant OnDemandPhotoGallery oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_activeIndex >= widget.photoUrls.length && widget.photoUrls.isNotEmpty) {
+      _activeIndex = 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = widget.photoUrls.where((u) => u.trim().isNotEmpty).toList();
+    if (urls.isEmpty) return const SizedBox.shrink();
+
+    if (urls.length == 1 && widget.onRemoveAt == null) {
+      return OnDemandPhotoCard(
+        apiService: widget.apiService,
+        rawPhotoUrl: urls.first,
+        title: widget.title,
+        compact: widget.compact,
+      );
+    }
+
+    final safeIndex = _activeIndex.clamp(0, urls.length - 1);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (urls.length > 1 || widget.onRemoveAt != null) ...[
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: List.generate(urls.length, (index) {
+                      final selected = index == safeIndex;
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          right: index == urls.length - 1 ? 0 : 8,
+                        ),
+                        child: ChoiceChip(
+                          label: Text(
+                            'Foto ${index + 1}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: selected
+                                  ? AppColors.brandPrimary
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                          selected: selected,
+                          selectedColor:
+                              AppColors.brandPrimary.withValues(alpha: 0.12),
+                          backgroundColor: AppColors.surface,
+                          side: BorderSide(
+                            color: selected
+                                ? AppColors.brandPrimary
+                                : AppColors.border,
+                          ),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.padded,
+                          onSelected: (_) =>
+                              setState(() => _activeIndex = index),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ),
+              if (widget.onRemoveAt != null)
+                TextButton.icon(
+                  onPressed: () => widget.onRemoveAt!(safeIndex),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.statusAlpa,
+                    minimumSize: const Size(44, 44),
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: const Text(
+                    'Hapus',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+        IndexedStack(
+          index: safeIndex,
+          children: List.generate(urls.length, (index) {
+            return OnDemandPhotoCard(
+              key: ValueKey('gallery_${urls[index]}_$index'),
+              apiService: widget.apiService,
+              rawPhotoUrl: urls[index],
+              title: urls.length > 1
+                  ? '${widget.title} (${index + 1}/${urls.length})'
+                  : widget.title,
+              compact: widget.compact,
+            );
+          }),
+        ),
+      ],
+    );
+  }
+}

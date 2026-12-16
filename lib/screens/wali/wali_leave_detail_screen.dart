@@ -197,8 +197,8 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final cleanPhone = (req.studentPhone ?? '').trim();
     final hasValidPhone = cleanPhone.isNotEmpty && cleanPhone != '-';
-    final hasAttachment =
-        req.documentPath != null && req.documentPath!.trim().isNotEmpty;
+    final attachmentUrls = req.allDocumentUrls;
+    final hasAttachment = attachmentUrls.isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -508,9 +508,9 @@ class _WaliLeaveDetailScreenState extends State<WaliLeaveDetailScreen> {
                   Text('Bukti Lampiran Dokumen', style: AppTypography.sectionTitle),
                   const SizedBox(height: AppSpacing.sm),
                   if (hasAttachment)
-                    OnDemandPhotoCard(
+                    OnDemandPhotoGallery(
                       apiService: widget.state.apiService,
-                      rawPhotoUrl: req.documentPath!,
+                      photoUrls: attachmentUrls,
                       title: 'Lampiran Izin - ${req.studentName}',
                     )
                   else

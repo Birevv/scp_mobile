@@ -312,8 +312,10 @@ class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
                       ...visibleJournals.map((item) {
                         final color = _statusColor(item.status);
                         final bg = _statusBg(item.status);
-                        final resolvedPhotoUrl =
-                            state.apiService.resolveMediaUrl(item.photoUrl);
+                        final resolvedPhotoUrls = item.allPhotoUrls
+                            .map((u) => state.apiService.resolveMediaUrl(u))
+                            .whereType<String>()
+                            .toList();
                         return Padding(
                           padding: const EdgeInsets.only(bottom: AppSpacing.md),
                           child: SoftCard(
@@ -416,11 +418,11 @@ class _SiswaPklJournalListScreenState extends State<SiswaPklJournalListScreen> {
                                     style: AppTypography.smallHint,
                                   ),
                                 ],
-                                if (resolvedPhotoUrl != null) ...[
+                                if (resolvedPhotoUrls.isNotEmpty) ...[
                                   const SizedBox(height: AppSpacing.sm),
-                                  OnDemandPhotoCard(
+                                  OnDemandPhotoGallery(
                                     apiService: state.apiService,
-                                    rawPhotoUrl: resolvedPhotoUrl,
+                                    photoUrls: resolvedPhotoUrls,
                                     title:
                                         'Bukti Foto PKL - ${item.dateFormatted}',
                                     compact: true,

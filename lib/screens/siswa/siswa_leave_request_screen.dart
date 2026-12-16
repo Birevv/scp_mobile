@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../constants/app_colors.dart';
@@ -9,6 +8,7 @@ import '../../state/app_state.dart';
 import '../../widgets/headers/header_with_gradient.dart';
 import '../../widgets/cards/soft_card.dart';
 import '../../widgets/buttons/primary_button.dart';
+import '../../widgets/inputs/captured_photos_strip.dart';
 
 class SiswaLeaveRequestScreen extends StatefulWidget {
   final AppState state;
@@ -37,10 +37,9 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
   TimeOfDay _leaveTime = const TimeOfDay(hour: 10, minute: 30);
 
   static const int _maxAttachmentBytes = 2 * 1024 * 1024; // 2 MB
+  static const int _maxPhotos = 5;
 
-  XFile? _pickedFile;
-  Uint8List? _attachedBytes;
-  String? _attachedFileName;
+  final List<CapturedPhotoItem> _capturedPhotos = [];
   bool _isSubmitting = false;
 
   @override
@@ -100,6 +99,16 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
   }
 
   Future<void> _pickAttachment([ImageSource source = ImageSource.camera]) async {
+    if (_capturedPhotos.length >= _maxPhotos) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Maksimal $_maxPhotos foto bukti per pengajuan izin.'),
+          backgroundColor: AppColors.statusWarning,
+        ),
+      );
+      return;
+    }
+
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
@@ -125,13 +134,19 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
         }
 
         setState(() {
-          _pickedFile = picked;
-          _attachedBytes = bytes;
-          _attachedFileName = picked.name;
+          _capturedPhotos.add(
+            CapturedPhotoItem(
+              bytes: bytes,
+              filePath: picked.path,
+              fileName: picked.name,
+            ),
+          );
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Foto bukti berhasil diambil: ${picked.name}'),
+            content: Text(
+              'Foto bukti ${_capturedPhotos.length}/$_maxPhotos berhasil diambil.',
+            ),
             backgroundColor: AppColors.secondaryTeal,
             duration: const Duration(seconds: 2),
           ),
@@ -151,11 +166,11 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
   Future<void> _handleSubmit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (_attachedFileName == null) {
+    if (_capturedPhotos.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Harap ambil foto bukti surat (dokter/izin) secara langsung via kamera!',
+            'Harap ambil minimal 1 foto bukti surat (dokter/izin) secara langsung via kamera!',
           ),
           backgroundColor: AppColors.statusAlpa,
         ),
@@ -172,9 +187,7 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
       leaveTime:
           _selectedType.requiresLeaveTime ? _formattedLeaveTime : null,
       reason: _reasonController.text.trim(),
-      attachmentFilePath: _attachedBytes != null ? null : _pickedFile?.path,
-      attachmentBytes: _attachedBytes,
-      attachmentFileName: _pickedFile?.name,
+      attachmentPhotos: _capturedPhotos.map((p) => p.toUploadFile()).toList(),
     );
 
     if (!mounted) return;
@@ -201,7 +214,7 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
   }
 
   bool get _hasUnsavedData =>
-      _reasonController.text.trim().isNotEmpty || _pickedFile != null;
+      _reasonController.text.trim().isNotEmpty || _capturedPhotos.isNotEmpty;
 
   void _handleBackWithConfirmation() {
     if (_hasUnsavedData) {
@@ -518,93 +531,61 @@ class _SiswaLeaveRequestScreenState extends State<SiswaLeaveRequestScreen> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
 
-                    if (_attachedFileName != null)
-                      SoftCard(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        borderRadius: AppSpacing.radiusLarge,
-                        color: AppColors.statusApprovedBg.withValues(alpha: 0.6),
-                        border: Border.all(
-                          color: AppColors.statusHadir.withValues(alpha: 0.4),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.check_circle_rounded,
-                              color: AppColors.statusHadir,
-                              size: 24,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _attachedFileName!,
-                                    style: AppTypography.cardTitle.copyWith(
-                                      fontSize: 13,
-                                      color: AppColors.statusApprovedText,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    'Foto kamera realtime • Siap dikirim ke Wali Kelas / BK',
-                                    style: AppTypography.microBadge.copyWith(
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
+                    SoftCard(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      borderRadius: AppSpacing.radiusLarge,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_capturedPhotos.isNotEmpty) ...[
+                            CapturedPhotosStrip(
+                              photos: _capturedPhotos,
+                              maxPhotos: _maxPhotos,
+                              onRemove: (idx) => setState(
+                                () => _capturedPhotos.removeAt(idx),
                               ),
                             ),
-                            IconButton(
-                              tooltip: 'Hapus lampiran',
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: AppColors.statusAlpa,
-                              ),
-                              onPressed: () => setState(() {
-                                _pickedFile = null;
-                                _attachedFileName = null;
-                              }),
-                            ),
+                            const SizedBox(height: AppSpacing.sm),
                           ],
-                        ),
-                      )
-                    else
-                      SoftCard(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        borderRadius: AppSpacing.radiusLarge,
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              side: const BorderSide(
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(
+                                  color: AppColors.primaryIndigo,
+                                  width: 1.5,
+                                ),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.camera_alt_rounded,
                                 color: AppColors.primaryIndigo,
-                                width: 1.5,
+                                size: 20,
                               ),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                              label: Text(
+                                _capturedPhotos.length >= _maxPhotos
+                                    ? 'Batas Maksimal $_maxPhotos Foto Tercapai'
+                                    : (_capturedPhotos.isNotEmpty
+                                        ? 'Tambah Foto Bukti (${_capturedPhotos.length}/$_maxPhotos)'
+                                        : 'Ambil Foto Bukti (Kamera Realtime)'),
+                                style: AppTypography.microBadge.copyWith(
+                                  color: AppColors.primaryIndigo,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
                               ),
+                              onPressed: _capturedPhotos.length >= _maxPhotos
+                                  ? null
+                                  : () => _pickAttachment(ImageSource.camera),
                             ),
-                            icon: const Icon(
-                              Icons.camera_alt_rounded,
-                              color: AppColors.primaryIndigo,
-                              size: 20,
-                            ),
-                            label: Text(
-                              'Ambil Foto Bukti (Kamera Realtime)',
-                              style: AppTypography.microBadge.copyWith(
-                                color: AppColors.primaryIndigo,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
-                            onPressed: () => _pickAttachment(ImageSource.camera),
                           ),
-                        ),
+                        ],
                       ),
+                    ),
 
                     const SizedBox(height: 24),
                   ],

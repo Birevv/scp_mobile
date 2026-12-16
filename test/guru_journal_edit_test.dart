@@ -224,7 +224,7 @@ void main() {
     expect(find.text('Edit Jurnal & Presensi'), findsOneWidget);
     expect(find.text('Simpan Perubahan Jurnal'), findsOneWidget);
     expect(find.text('Foto dokumentasi tersimpan'), findsOneWidget);
-    expect(find.text('Ambil Ulang Foto (Kamera Realtime)'), findsOneWidget);
+    expect(find.text('Tambah Foto Kegiatan (1/5)'), findsOneWidget);
     expect(find.text('Ahmad Fauzan'), findsOneWidget);
     expect(find.text('Bunga Citra'), findsOneWidget);
 

@@ -483,11 +483,11 @@ class _GuruJournalHistoryScreenState extends State<GuruJournalHistoryScreen> {
                                   _buildTag('Alpa: ${j.absentCount}', AppColors.alertRedBg, AppColors.errorAlpa),
                                 ],
                               ),
-                              if (j.photoUrl != null && j.photoUrl!.isNotEmpty) ...[
+                              if (j.allPhotoUrls.isNotEmpty) ...[
                                 const SizedBox(height: AppSpacing.sm),
-                                OnDemandPhotoCard(
+                                OnDemandPhotoGallery(
                                   apiService: widget.state.apiService,
-                                  rawPhotoUrl: j.photoUrl!,
+                                  photoUrls: j.allPhotoUrls,
                                   title: 'Foto Dokumentasi KBM',
                                   compact: true,
                                 ),
