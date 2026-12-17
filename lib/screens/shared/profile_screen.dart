@@ -428,13 +428,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    user.identifier,
-                                    style: AppTypography.smallHint.copyWith(
-                                      color: AppColors.textSecondary,
+                                  if (user.identifier.trim().isNotEmpty &&
+                                      user.identifier.trim() != '-') ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      user.identifier,
+                                      style: AppTypography.smallHint.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
                                     ),
-                                  ),
+                                  ] else if (user.username.trim().isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '@${user.username.trim()}',
+                                      style: AppTypography.smallHint.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

@@ -31,6 +31,13 @@ class IndustriDashboardScreen extends StatelessWidget {
         ? state.primaryDudiName
         : 'Mitra Industri PKL';
 
+    final cleanIdentifier = user.identifier.trim();
+    final hasValidIdentifier =
+        cleanIdentifier.isNotEmpty && cleanIdentifier != '-';
+    final subtitleText = hasValidIdentifier
+        ? 'Pembimbing Industri • $cleanIdentifier'
+        : 'Pembimbing Industri';
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: RefreshIndicator(
@@ -51,7 +58,7 @@ class IndustriDashboardScreen extends StatelessWidget {
                 isDashboard: true,
                 greeting: 'Selamat bertugas,',
                 userName: user.name,
-                userSubtitle: 'Pembimbing Industri • ${user.identifier}',
+                userSubtitle: subtitleText,
                 avatarUrl: user.avatarUrl,
                 badgeText: 'Mitra DUDI PKL',
                 secondaryBadgeText: dudiLabel,
