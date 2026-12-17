@@ -345,8 +345,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             HeaderWithGradient(
               userName: 'Profil Saya',
-              userSubtitle: '${user.name} • ${user.className}',
-              badgeText: '${widget.state.activeCycle.label} Aktif',
+              userSubtitle: user.role.isIndustryMentor
+                  ? '${user.name} • ${widget.state.primaryDudiName.isNotEmpty ? widget.state.primaryDudiName : 'Mitra DUDI PKL'}'
+                  : '${user.name} • ${user.className}',
+              badgeText: user.role.isIndustryMentor
+                  ? 'Mitra DUDI PKL'
+                  : '${widget.state.activeCycle.label} Aktif',
               avatarUrl: resolvedAvatarUrl,
             ),
 

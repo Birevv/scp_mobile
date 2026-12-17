@@ -1073,4 +1073,98 @@ class ApiService {
     final result = await downloadMedia(rawUrl);
     return result.bytes;
   }
+
+  // =========================================================================
+  // Industry Mentor (Pembimbing Industri / DUDI) Endpoints
+  // =========================================================================
+
+  Future<ApiResponse> fetchIndustryDashboard() => get('/industry/dashboard');
+
+  Future<ApiResponse> fetchIndustryJournals({
+    String? validationStatus,
+    String? status,
+    int? dudiId,
+    String? search,
+    int? month,
+    int? year,
+    int page = 1,
+    int perPage = 15,
+  }) {
+    final params = <String, String>{
+      'page': '$page',
+      'per_page': '$perPage',
+      if (validationStatus != null &&
+          validationStatus.isNotEmpty &&
+          validationStatus != 'all')
+        'validation_status': validationStatus,
+      if (status != null && status.isNotEmpty && status != 'Semua')
+        'status': status,
+      if (dudiId != null) 'dudi_id': '$dudiId',
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      if (month != null) 'month': '$month',
+      if (year != null) 'year': '$year',
+    };
+    return get('/industry/journals', query: params);
+  }
+
+  Future<ApiResponse> validateIndustryJournal({
+    required String journalId,
+    required String validationStatus,
+  }) =>
+      put('/industry/journals/$journalId/validate', {
+        'validation_status': validationStatus,
+      });
+
+  Future<ApiResponse> fetchIndustryPlacements({
+    int? dudiId,
+    String? search,
+    String? assessmentStatus,
+  }) {
+    final params = <String, String>{
+      if (dudiId != null) 'dudi_id': '$dudiId',
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      if (assessmentStatus != null &&
+          assessmentStatus.isNotEmpty &&
+          assessmentStatus != 'all')
+        'assessment_status': assessmentStatus,
+    };
+    return get('/industry/placements', query: params);
+  }
+
+  Future<ApiResponse> saveIndustryAssessment({
+    required int placementId,
+    String? instructorName,
+    required int disciplineScore,
+    String? tp1Description,
+    required int teamworkScore,
+    String? tp2Description,
+    required int initiativeScore,
+    String? tp3Description,
+    required int responsibilityScore,
+    String? tp4Description,
+    required int technicalScore,
+    String? tp5Description,
+    String? industryNotes,
+  }) =>
+      put('/industry/placements/$placementId/assessment', {
+        if (instructorName != null && instructorName.trim().isNotEmpty)
+          'instructor_name': instructorName.trim(),
+        'discipline_score': disciplineScore,
+        if (tp1Description != null && tp1Description.trim().isNotEmpty)
+          'tp1_description': tp1Description.trim(),
+        'teamwork_score': teamworkScore,
+        if (tp2Description != null && tp2Description.trim().isNotEmpty)
+          'tp2_description': tp2Description.trim(),
+        'initiative_score': initiativeScore,
+        if (tp3Description != null && tp3Description.trim().isNotEmpty)
+          'tp3_description': tp3Description.trim(),
+        'responsibility_score': responsibilityScore,
+        if (tp4Description != null && tp4Description.trim().isNotEmpty)
+          'tp4_description': tp4Description.trim(),
+        'technical_score': technicalScore,
+        if (tp5Description != null && tp5Description.trim().isNotEmpty)
+          'tp5_description': tp5Description.trim(),
+        if (industryNotes != null && industryNotes.trim().isNotEmpty)
+          'industry_notes': industryNotes.trim(),
+      });
 }

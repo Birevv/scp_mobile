@@ -63,53 +63,56 @@ class DataErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SoftCard(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      borderRadius: AppSpacing.radiusLarge,
-      border: Border.all(
-        color: AppColors.statusAlpa.withValues(alpha: 0.35),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.statusRejectedBg,
-              borderRadius: BorderRadius.circular(14),
+    return SizedBox(
+      width: double.infinity,
+      child: SoftCard(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        borderRadius: AppSpacing.radiusLarge,
+        border: Border.all(
+          color: AppColors.statusAlpa.withValues(alpha: 0.35),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppColors.statusRejectedBg,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.wifi_off_rounded,
+                color: AppColors.statusAlpa,
+                size: 24,
+              ),
             ),
-            child: const Icon(
-              Icons.wifi_off_rounded,
-              color: AppColors.statusAlpa,
-              size: 24,
+            const SizedBox(height: 12),
+            Text(
+              title ?? 'Gagal Memuat Data',
+              style: AppTypography.cardTitle.copyWith(
+                color: AppColors.textPrimary,
+                fontSize: 15,
+              ),
+              textAlign: TextAlign.center,
             ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            title ?? 'Gagal Memuat Data',
-            style: AppTypography.cardTitle.copyWith(
-              color: AppColors.textPrimary,
-              fontSize: 15,
+            const SizedBox(height: 6),
+            Text(
+              message,
+              style: AppTypography.smallHint.copyWith(
+                color: AppColors.textSecondary,
+              ),
+              textAlign: TextAlign.center,
             ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            message,
-            style: AppTypography.smallHint.copyWith(
-              color: AppColors.textSecondary,
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: 'Muat Ulang',
+              icon: Icons.refresh_rounded,
+              width: 170,
+              onPressed: onRetry,
             ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          PrimaryButton(
-            label: 'Muat Ulang',
-            icon: Icons.refresh_rounded,
-            width: 170,
-            onPressed: onRetry,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

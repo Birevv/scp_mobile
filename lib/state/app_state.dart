@@ -382,6 +382,41 @@ class AppState extends ChangeNotifier {
   int? _selectedHomeroomClassroomId;
   int? get selectedHomeroomClassroomId => _selectedHomeroomClassroomId;
 
+  // Industry Mentor (Pembimbing Industri / DUDI) state.
+  List<IndustryDudi> _industryDudis = [];
+  List<IndustryDudi> get industryDudis => _industryDudis;
+
+  IndustryDashboardSummary _industrySummary = const IndustryDashboardSummary();
+  IndustryDashboardSummary get industrySummary => _industrySummary;
+
+  List<PklJournal> _industryRecentPendingJournals = [];
+  List<PklJournal> get industryRecentPendingJournals =>
+      _industryRecentPendingJournals;
+
+  List<PklJournal> _industryJournals = [];
+  List<PklJournal> get industryJournals => _industryJournals;
+  bool _isLoadingIndustryJournals = false;
+  bool get isLoadingIndustryJournals => _isLoadingIndustryJournals;
+  String? _industryJournalsError;
+  String? get industryJournalsError => _industryJournalsError;
+  int _industryJournalsCurrentPage = 1;
+  int get industryJournalsCurrentPage => _industryJournalsCurrentPage;
+  int _industryJournalsLastPage = 1;
+  int get industryJournalsLastPage => _industryJournalsLastPage;
+  int _industryJournalsTotal = 0;
+  int get industryJournalsTotal => _industryJournalsTotal;
+
+  List<IndustryPlacement> _industryPlacements = [];
+  List<IndustryPlacement> get industryPlacements => _industryPlacements;
+  bool _isLoadingIndustryPlacements = false;
+  bool get isLoadingIndustryPlacements => _isLoadingIndustryPlacements;
+  String? _industryPlacementsError;
+  String? get industryPlacementsError => _industryPlacementsError;
+
+  String get primaryDudiName => _industryDudis.isNotEmpty
+      ? _industryDudis.map((d) => d.name).join(', ')
+      : (_currentUser?.className ?? '');
+
   // Computed Teacher Schedule Metrics (From Today's Backend Schedules)
   List<TeachingSchedule> get activeCycleSchedules => _todaySchedules;
 
@@ -802,6 +837,19 @@ class AppState extends ChangeNotifier {
     _referencesError = null;
     _homeroomStudentsError = null;
     _calendarEventsError = null;
+
+    _industryDudis = [];
+    _industrySummary = const IndustryDashboardSummary();
+    _industryRecentPendingJournals = [];
+    _industryJournals = [];
+    _isLoadingIndustryJournals = false;
+    _industryJournalsError = null;
+    _industryJournalsCurrentPage = 1;
+    _industryJournalsLastPage = 1;
+    _industryJournalsTotal = 0;
+    _industryPlacements = [];
+    _isLoadingIndustryPlacements = false;
+    _industryPlacementsError = null;
     notifyListeners();
   }
 
@@ -844,6 +892,12 @@ class AppState extends ChangeNotifier {
           fetchHomeroomLeavesData(),
           fetchAcademicCalendarEvents(),
           fetchReferenceData(),
+        ]);
+      case UserRole.pembimbingIndustri:
+        await Future.wait([
+          fetchIndustryDashboardData(),
+          fetchIndustryJournalsData(validationStatus: 'pending'),
+          fetchIndustryPlacementsData(),
         ]);
       case UserRole.unsupported:
         break;
@@ -2101,6 +2155,196 @@ class AppState extends ChangeNotifier {
       password: password,
       passwordConfirmation: passwordConfirmation,
     );
+  }
+
+  // Industry Mentor API integrations (`/api/industry/*`).
+  Future<void> fetchIndustryDashboardData() async {
+    _isLoadingDashboard = true;
+    _dashboardError = null;
+    notifyListeners();
+
+    final res = await _apiService.fetchIndustryDashboard();
+    if (!res.success) {
+      _isLoadingDashboard = false;
+      _dashboardError = res.message;
+      notifyListeners();
+      return;
+    }
+
+    if (res.data is Map<String, dynamic>) {
+      final data = res.data as Map<String, dynamic>;
+      final rawDudis = _extractList(data['dudis']);
+      _industryDudis = rawDudis.map(IndustryDudi.fromJson).toList();
+
+      if (data['summary'] is Map<String, dynamic>) {
+        _industrySummary = IndustryDashboardSummary.fromJson(
+          data['summary'] as Map<String, dynamic>,
+        );
+      }
+
+      final rawRecent = _extractList(data['recent_pending_journals']);
+      _industryRecentPendingJournals = rawRecent.map(PklJournal.fromJson).toList();
+
+      final dateLabel = data['current_date_label']?.toString() ?? '';
+      if (dateLabel.isNotEmpty) {
+        _currentDateLabel = dateLabel;
+      }
+    }
+
+    _isLoadingDashboard = false;
+    _dashboardError = null;
+    notifyListeners();
+  }
+
+  Future<void> fetchIndustryJournalsData({
+    String? validationStatus,
+    String? status,
+    int? dudiId,
+    String? search,
+    int? month,
+    int? year,
+    int page = 1,
+    int perPage = 15,
+  }) async {
+    _isLoadingIndustryJournals = true;
+    _industryJournalsError = null;
+    notifyListeners();
+
+    final res = await _apiService.fetchIndustryJournals(
+      validationStatus: validationStatus,
+      status: status,
+      dudiId: dudiId,
+      search: search,
+      month: month,
+      year: year,
+      page: page,
+      perPage: perPage,
+    );
+
+    if (!res.success) {
+      _isLoadingIndustryJournals = false;
+      _industryJournalsError = res.message;
+      notifyListeners();
+      return;
+    }
+
+    if (res.data is Map<String, dynamic>) {
+      final data = res.data as Map<String, dynamic>;
+      final items = _extractList(data['data']);
+      _industryJournals = items.map(PklJournal.fromJson).toList();
+
+      if (data['meta'] is Map<String, dynamic>) {
+        final meta = data['meta'] as Map<String, dynamic>;
+        _industryJournalsCurrentPage =
+            (meta['current_page'] as num?)?.toInt() ?? page;
+        _industryJournalsLastPage = (meta['last_page'] as num?)?.toInt() ?? 1;
+        _industryJournalsTotal =
+            (meta['total'] as num?)?.toInt() ?? _industryJournals.length;
+      } else {
+        _industryJournalsCurrentPage = page;
+        _industryJournalsLastPage = 1;
+        _industryJournalsTotal = _industryJournals.length;
+      }
+    }
+
+    _isLoadingIndustryJournals = false;
+    _industryJournalsError = null;
+    notifyListeners();
+  }
+
+  Future<ApiResponse> validateIndustryJournalOnServer({
+    required String journalId,
+    required String validationStatus,
+  }) async {
+    final res = await _apiService.validateIndustryJournal(
+      journalId: journalId,
+      validationStatus: validationStatus,
+    );
+
+    if (res.success && res.data is Map<String, dynamic>) {
+      final updated = PklJournal.fromJson(res.data as Map<String, dynamic>);
+      final idx = _industryJournals.indexWhere((j) => j.id == updated.id);
+      if (idx != -1) {
+        _industryJournals[idx] = updated;
+      }
+      _industryRecentPendingJournals.removeWhere((j) => j.id == updated.id);
+      notifyListeners();
+      // Refresh dashboard counters & placements stats silently
+      unawaited(fetchIndustryDashboardData());
+      unawaited(fetchIndustryPlacementsData());
+    }
+
+    return res;
+  }
+
+  Future<void> fetchIndustryPlacementsData({
+    int? dudiId,
+    String? search,
+    String? assessmentStatus,
+  }) async {
+    _isLoadingIndustryPlacements = true;
+    _industryPlacementsError = null;
+    notifyListeners();
+
+    final res = await _apiService.fetchIndustryPlacements(
+      dudiId: dudiId,
+      search: search,
+      assessmentStatus: assessmentStatus,
+    );
+
+    if (!res.success) {
+      _isLoadingIndustryPlacements = false;
+      _industryPlacementsError = res.message;
+      notifyListeners();
+      return;
+    }
+
+    final items = _extractList(res.data);
+    _industryPlacements = items.map(IndustryPlacement.fromJson).toList();
+    _isLoadingIndustryPlacements = false;
+    _industryPlacementsError = null;
+    notifyListeners();
+  }
+
+  Future<ApiResponse> saveIndustryAssessmentOnServer({
+    required int placementId,
+    String? instructorName,
+    required int disciplineScore,
+    String? tp1Description,
+    required int teamworkScore,
+    String? tp2Description,
+    required int initiativeScore,
+    String? tp3Description,
+    required int responsibilityScore,
+    String? tp4Description,
+    required int technicalScore,
+    String? tp5Description,
+    String? industryNotes,
+  }) async {
+    final res = await _apiService.saveIndustryAssessment(
+      placementId: placementId,
+      instructorName: instructorName,
+      disciplineScore: disciplineScore,
+      tp1Description: tp1Description,
+      teamworkScore: teamworkScore,
+      tp2Description: tp2Description,
+      initiativeScore: initiativeScore,
+      tp3Description: tp3Description,
+      responsibilityScore: responsibilityScore,
+      tp4Description: tp4Description,
+      technicalScore: technicalScore,
+      tp5Description: tp5Description,
+      industryNotes: industryNotes,
+    );
+
+    if (res.success) {
+      await Future.wait([
+        fetchIndustryPlacementsData(),
+        fetchIndustryDashboardData(),
+      ]);
+    }
+
+    return res;
   }
 
   // Extracts a JSON object list from either a direct array or paginated envelope.

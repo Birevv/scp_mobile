@@ -28,6 +28,10 @@ import 'screens/wali/wali_dashboard_screen.dart';
 import 'screens/wali/wali_leave_queue_screen.dart';
 import 'screens/wali/wali_leave_detail_screen.dart';
 import 'screens/wali/wali_students_screen.dart';
+import 'screens/industri/industri_dashboard_screen.dart';
+import 'screens/industri/industri_journals_screen.dart';
+import 'screens/industri/industri_students_screen.dart';
+import 'screens/industri/industri_assessment_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -118,6 +122,8 @@ class _ScpMainShellState extends State<ScpMainShell> {
   TeachingJournal? _selectedJournalToEdit;
   PklJournal? _selectedPklJournalToEdit;
   DateTime? _selectedPklInitialDate;
+  PklJournal? _selectedIndustryJournalDetail;
+  IndustryPlacement? _selectedIndustryPlacement;
   final List<String> _routeHistory = [];
 
   @override
@@ -173,6 +179,8 @@ class _ScpMainShellState extends State<ScpMainShell> {
         _selectedJournalToEdit = null;
         _selectedPklJournalToEdit = null;
         _selectedPklInitialDate = null;
+        _selectedIndustryJournalDetail = null;
+        _selectedIndustryPlacement = null;
       }
     } else if (status == AuthStatus.authenticated) {
       if (_currentRoute.isEmpty ||
@@ -190,6 +198,8 @@ class _ScpMainShellState extends State<ScpMainShell> {
           route != 'siswa_pkl_journal_input') {
         _selectedPklJournalToEdit = null;
         _selectedPklInitialDate = null;
+        _selectedIndustryJournalDetail = null;
+        _selectedIndustryPlacement = null;
       }
       if (_currentRoute == 'guru_journal_edit' &&
           route != 'guru_journal_edit') {
@@ -212,6 +222,8 @@ class _ScpMainShellState extends State<ScpMainShell> {
       if (_currentRoute == 'siswa_pkl_journal_input') {
         _selectedPklJournalToEdit = null;
         _selectedPklInitialDate = null;
+        _selectedIndustryJournalDetail = null;
+        _selectedIndustryPlacement = null;
       }
       if (_routeHistory.isNotEmpty) {
         _currentRoute = _routeHistory.removeLast();
@@ -306,6 +318,28 @@ class _ScpMainShellState extends State<ScpMainShell> {
               label: 'Profil',
             ),
           ],
+        UserRole.pembimbingIndustri => const [
+            AppBottomNavItem(
+              icon: Icons.home_outlined,
+              activeIcon: Icons.home,
+              label: 'Beranda',
+            ),
+            AppBottomNavItem(
+              icon: Icons.fact_check_outlined,
+              activeIcon: Icons.fact_check,
+              label: 'Jurnal',
+            ),
+            AppBottomNavItem(
+              icon: Icons.people_outline,
+              activeIcon: Icons.people,
+              label: 'Siswa PKL',
+            ),
+            AppBottomNavItem(
+              icon: Icons.person_outline,
+              activeIcon: Icons.person,
+              label: 'Profil',
+            ),
+          ],
         UserRole.unsupported => const [],
       };
 
@@ -323,6 +357,10 @@ class _ScpMainShellState extends State<ScpMainShell> {
         (UserRole.waliKelas || UserRole.guruBk, 'wali_leave_queue') => 1,
         (UserRole.waliKelas || UserRole.guruBk, 'wali_students') => 2,
         (UserRole.waliKelas || UserRole.guruBk, 'profile') => 3,
+        (UserRole.pembimbingIndustri, 'industri_dashboard') => 0,
+        (UserRole.pembimbingIndustri, 'industri_journals') => 1,
+        (UserRole.pembimbingIndustri, 'industri_students') => 2,
+        (UserRole.pembimbingIndustri, 'profile') => 3,
         _ => -1,
       };
 
@@ -342,6 +380,10 @@ class _ScpMainShellState extends State<ScpMainShell> {
       (UserRole.waliKelas || UserRole.guruBk, 1) => 'wali_leave_queue',
       (UserRole.waliKelas || UserRole.guruBk, 2) => 'wali_students',
       (UserRole.waliKelas || UserRole.guruBk, 3) => 'profile',
+      (UserRole.pembimbingIndustri, 0) => 'industri_dashboard',
+      (UserRole.pembimbingIndustri, 1) => 'industri_journals',
+      (UserRole.pembimbingIndustri, 2) => 'industri_students',
+      (UserRole.pembimbingIndustri, 3) => 'profile',
       _ => null,
     };
     if (targetRoute != null) {
@@ -572,6 +614,67 @@ class _ScpMainShellState extends State<ScpMainShell> {
           onBack: null,
         );
 
+      // Pembimbing Industri (DUDI) screens
+      case 'industri_dashboard':
+        return IndustriDashboardScreen(
+          state: widget.state,
+          onNavigate: _navigateTo,
+          onOpenJournalDetail: (journal) {
+            setState(() {
+              _selectedIndustryJournalDetail = journal;
+            });
+            _navigateTo('industri_journals');
+          },
+        );
+
+      case 'industri_journals':
+        return IndustriJournalsScreen(
+          state: widget.state,
+          initialSelectedJournal: _selectedIndustryJournalDetail,
+          onInitialJournalConsumed: () {
+            _selectedIndustryJournalDetail = null;
+          },
+        );
+
+      case 'industri_students':
+        return IndustriStudentsScreen(
+          state: widget.state,
+          onOpenAssessment: (placement) {
+            setState(() {
+              _selectedIndustryPlacement = placement;
+            });
+            _navigateTo('industri_assessment');
+          },
+        );
+
+      case 'industri_assessment':
+        final targetPlacement = _selectedIndustryPlacement ??
+            (widget.state.industryPlacements.isNotEmpty
+                ? widget.state.industryPlacements.first
+                : null);
+        if (targetPlacement == null) {
+          return IndustriStudentsScreen(
+            state: widget.state,
+            onOpenAssessment: (placement) {
+              setState(() {
+                _selectedIndustryPlacement = placement;
+              });
+              _navigateTo('industri_assessment');
+            },
+          );
+        }
+        return IndustriAssessmentScreen(
+          state: widget.state,
+          placement: targetPlacement,
+          onBack: _navigateBack,
+          onSaved: () {
+            setState(() {
+              _selectedIndustryPlacement = null;
+            });
+            _navigateTo('industri_students');
+          },
+        );
+
       case 'academic_calendar':
         return AcademicCalendarScreen(
           state: widget.state,
@@ -593,6 +696,7 @@ class _ScpMainShellState extends State<ScpMainShell> {
         UserRole.siswa => 'siswa_dashboard',
         UserRole.guru => 'guru_dashboard',
         UserRole.waliKelas || UserRole.guruBk => 'wali_dashboard',
+        UserRole.pembimbingIndustri => 'industri_dashboard',
         UserRole.unsupported => 'unsupported',
       };
 

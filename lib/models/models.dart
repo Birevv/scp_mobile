@@ -7,6 +7,7 @@ enum UserRole {
   guru('Guru Mata Pelajaran'),
   waliKelas('Wali Kelas'),
   guruBk('Guru BK'),
+  pembimbingIndustri('Pembimbing Industri'),
   unsupported('Akses Panel Web');
 
   final String title;
@@ -17,6 +18,8 @@ enum UserRole {
 
   bool get isTeacher => this == UserRole.guru || this == UserRole.waliKelas;
 
+  bool get isIndustryMentor => this == UserRole.pembimbingIndustri;
+
   bool get isMobileSupported => this != UserRole.unsupported;
 
   static UserRole fromApiRole(String? roleName) =>
@@ -25,6 +28,10 @@ enum UserRole {
         'guru' => UserRole.guru,
         'wali kelas' => UserRole.waliKelas,
         'guru bk' => UserRole.guruBk,
+        'pembimbing industri' ||
+        'pembimbing_industri' ||
+        'industri' =>
+          UserRole.pembimbingIndustri,
         _ => UserRole.unsupported,
       };
 }
@@ -1285,12 +1292,18 @@ class PklStatus {
 
 class PklJournal {
   final String id;
+  final int? studentId;
+  final String? studentName;
+  final String? studentIdentifier;
   final String date;
   final String dateFormatted;
   final String status;
   final String? workMode;
   final String validationStatus;
+  final String? validatedByName;
+  final DateTime? validatedAt;
   final bool? serverCanEdit;
+  final int? dudiId;
   final String? workplaceName;
   final String activityDescription;
   final String? notes;
@@ -1302,12 +1315,18 @@ class PklJournal {
 
   const PklJournal({
     required this.id,
+    this.studentId,
+    this.studentName,
+    this.studentIdentifier,
     required this.date,
     required this.dateFormatted,
     required this.status,
     this.workMode,
     this.validationStatus = 'pending',
+    this.validatedByName,
+    this.validatedAt,
     this.serverCanEdit,
+    this.dudiId,
     this.workplaceName,
     required this.activityDescription,
     this.notes,
@@ -1351,13 +1370,21 @@ class PklJournal {
     }
     return PklJournal(
       id: (json['id'] ?? '').toString(),
+      studentId: (json['student_id'] as num?)?.toInt(),
+      studentName: json['student_name']?.toString(),
+      studentIdentifier: json['student_identifier']?.toString(),
       date: rawDate,
       dateFormatted: (json['date_formatted'] ?? rawDate).toString(),
       status: (json['status'] ?? 'Hadir').toString(),
       workMode: json['work_mode']?.toString(),
       validationStatus: (json['validation_status'] ?? 'pending').toString(),
+      validatedByName: json['validated_by_name']?.toString(),
+      validatedAt: json['validated_at'] != null
+          ? DateTime.tryParse(json['validated_at'].toString())
+          : null,
       serverCanEdit: json['can_edit'] is bool ? json['can_edit'] as bool : null,
-      workplaceName: json['workplace_name']?.toString(),
+      dudiId: (json['dudi_id'] as num?)?.toInt(),
+      workplaceName: (json['workplace_name'] ?? json['dudi_name'])?.toString(),
       activityDescription: (json['activity_description'] ?? '').toString(),
       notes: json['notes']?.toString(),
       photoUrl: singlePhotoUrl,
@@ -1366,6 +1393,273 @@ class PklJournal {
       eventTitle: json['event_title']?.toString(),
       submittedAt: json['submitted_at'] != null
           ? DateTime.tryParse(json['submitted_at'].toString())
+          : null,
+    );
+  }
+}
+
+class IndustryDudi {
+  final int id;
+  final String? code;
+  final String name;
+  final String? address;
+  final String? phone;
+  final String? contactPerson;
+  final bool isActive;
+
+  const IndustryDudi({
+    required this.id,
+    this.code,
+    required this.name,
+    this.address,
+    this.phone,
+    this.contactPerson,
+    this.isActive = true,
+  });
+
+  factory IndustryDudi.fromJson(Map<String, dynamic> json) {
+    return IndustryDudi(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      code: json['code']?.toString(),
+      name: (json['name'] ?? '-').toString(),
+      address: json['address']?.toString(),
+      phone: json['phone']?.toString(),
+      contactPerson: json['contact_person']?.toString(),
+      isActive: json['is_active'] != false,
+    );
+  }
+}
+
+class IndustryDashboardSummary {
+  final int totalStudents;
+  final int pendingJournals;
+  final int approvedJournals;
+  final int rejectedJournals;
+  final int todaySubmittedCount;
+  final int todayHadir;
+  final int todayIzin;
+  final int todaySakit;
+  final int assessedStudents;
+  final int unassessedStudents;
+
+  const IndustryDashboardSummary({
+    this.totalStudents = 0,
+    this.pendingJournals = 0,
+    this.approvedJournals = 0,
+    this.rejectedJournals = 0,
+    this.todaySubmittedCount = 0,
+    this.todayHadir = 0,
+    this.todayIzin = 0,
+    this.todaySakit = 0,
+    this.assessedStudents = 0,
+    this.unassessedStudents = 0,
+  });
+
+  factory IndustryDashboardSummary.fromJson(Map<String, dynamic> json) {
+    int parseInt(dynamic v) => (v is num) ? v.toInt() : int.tryParse('$v') ?? 0;
+    return IndustryDashboardSummary(
+      totalStudents: parseInt(json['total_students']),
+      pendingJournals: parseInt(json['pending_journals']),
+      approvedJournals: parseInt(json['approved_journals']),
+      rejectedJournals: parseInt(json['rejected_journals']),
+      todaySubmittedCount: parseInt(json['today_submitted_count']),
+      todayHadir: parseInt(json['today_hadir']),
+      todayIzin: parseInt(json['today_izin']),
+      todaySakit: parseInt(json['today_sakit']),
+      assessedStudents: parseInt(json['assessed_students']),
+      unassessedStudents: parseInt(json['unassessed_students']),
+    );
+  }
+}
+
+class PklAssessmentModel {
+  static const List<Map<String, String>> learningObjectives = [
+    {
+      'number': '1',
+      'shortTitle': 'Soft Skills Dunia Kerja',
+      'title': 'Menerapkan soft skills yang dibutuhkan dalam dunia kerja (tempat PKL)',
+    },
+    {
+      'number': '2',
+      'shortTitle': 'Norma, POS & K3LH',
+      'title': 'Menerapkan norma, POS dan K3LH yang ada pada dunia kerja (tempat PKL)',
+    },
+    {
+      'number': '3',
+      'shortTitle': 'Kompetensi Teknis Sekolah',
+      'title': 'Menerapkan kompetensi teknis yang sudah dipelajari di sekolah pada dunia kerja (tempat PKL)',
+    },
+    {
+      'number': '4',
+      'shortTitle': 'Kompetensi Teknis Baru',
+      'title': 'Menerapkan kompetensi teknis baru atau kompetensi teknis yang belum tuntas dipelajari konsentrasi keahlian',
+    },
+    {
+      'number': '5',
+      'shortTitle': 'Alur Bisnis Dunia Kerja',
+      'title': 'Memahami alur bisnis dunia kerja tempat PKL',
+    },
+  ];
+
+  final int id;
+  final int pklPlacementId;
+  final String instructorName;
+  final int disciplineScore;
+  final String? tp1Description;
+  final int teamworkScore;
+  final String? tp2Description;
+  final int initiativeScore;
+  final String? tp3Description;
+  final int responsibilityScore;
+  final String? tp4Description;
+  final int technicalScore;
+  final String? tp5Description;
+  final double finalScore;
+  final String predicate;
+  final String? industryNotes;
+  final DateTime? assessedAt;
+
+  const PklAssessmentModel({
+    required this.id,
+    required this.pklPlacementId,
+    required this.instructorName,
+    required this.disciplineScore,
+    this.tp1Description,
+    required this.teamworkScore,
+    this.tp2Description,
+    required this.initiativeScore,
+    this.tp3Description,
+    required this.responsibilityScore,
+    this.tp4Description,
+    required this.technicalScore,
+    this.tp5Description,
+    required this.finalScore,
+    required this.predicate,
+    this.industryNotes,
+    this.assessedAt,
+  });
+
+  static String resolvePredicate(double score) {
+    if (score >= 91) return 'Sangat Kompeten';
+    if (score >= 75) return 'Kompeten';
+    if (score >= 61) return 'Cukup Kompeten';
+    return 'Belum Kompeten';
+  }
+
+  static Color resolvePredicateColor(String predicate) {
+    final lower = predicate.toLowerCase();
+    if (lower.contains('sangat kompeten')) return AppColors.statusApprovedText;
+    if (lower.contains('cukup kompeten')) return AppColors.statusPendingText;
+    if (lower.contains('belum kompeten')) return AppColors.statusRejectedText;
+    return AppColors.primaryBlue;
+  }
+
+  static Color resolvePredicateBgColor(String predicate) {
+    final lower = predicate.toLowerCase();
+    if (lower.contains('sangat kompeten')) return AppColors.statusApprovedBg;
+    if (lower.contains('cukup kompeten')) return AppColors.statusPendingBg;
+    if (lower.contains('belum kompeten')) return AppColors.statusRejectedBg;
+    return AppColors.lightBlueBg;
+  }
+
+  factory PklAssessmentModel.fromJson(Map<String, dynamic> json) {
+    int parseInt(dynamic v) => (v is num) ? v.toInt() : int.tryParse('$v') ?? 0;
+    double parseDouble(dynamic v) =>
+        (v is num) ? v.toDouble() : double.tryParse('$v') ?? 0.0;
+
+    return PklAssessmentModel(
+      id: parseInt(json['id']),
+      pklPlacementId: parseInt(json['pkl_placement_id']),
+      instructorName: (json['instructor_name'] ?? '-').toString(),
+      disciplineScore: parseInt(json['discipline_score']),
+      tp1Description: json['tp1_description']?.toString(),
+      teamworkScore: parseInt(json['teamwork_score']),
+      tp2Description: json['tp2_description']?.toString(),
+      initiativeScore: parseInt(json['initiative_score']),
+      tp3Description: json['tp3_description']?.toString(),
+      responsibilityScore: parseInt(json['responsibility_score']),
+      tp4Description: json['tp4_description']?.toString(),
+      technicalScore: parseInt(json['technical_score']),
+      tp5Description: json['tp5_description']?.toString(),
+      finalScore: parseDouble(json['final_score']),
+      predicate: (json['predicate'] ?? 'Belum Kompeten').toString(),
+      industryNotes: json['industry_notes']?.toString(),
+      assessedAt: json['assessed_at'] != null
+          ? DateTime.tryParse(json['assessed_at'].toString())
+          : null,
+    );
+  }
+}
+
+class IndustryPlacement {
+  final int id;
+  final int studentId;
+  final String studentName;
+  final String studentIdentifier;
+  final String classroomName;
+  final int dudiId;
+  final String dudiName;
+  final String supervisorTeacherName;
+  final String? startDate;
+  final String? endDate;
+  final String status;
+  final int totalJournals;
+  final int hadirCount;
+  final int izinCount;
+  final int sakitCount;
+  final int pendingJournalsCount;
+  final PklAssessmentModel? assessment;
+
+  const IndustryPlacement({
+    required this.id,
+    required this.studentId,
+    required this.studentName,
+    required this.studentIdentifier,
+    required this.classroomName,
+    required this.dudiId,
+    required this.dudiName,
+    required this.supervisorTeacherName,
+    this.startDate,
+    this.endDate,
+    this.status = 'Aktif',
+    this.totalJournals = 0,
+    this.hadirCount = 0,
+    this.izinCount = 0,
+    this.sakitCount = 0,
+    this.pendingJournalsCount = 0,
+    this.assessment,
+  });
+
+  bool get isAssessed => assessment != null;
+
+  factory IndustryPlacement.fromJson(Map<String, dynamic> json) {
+    int parseInt(dynamic v) => (v is num) ? v.toInt() : int.tryParse('$v') ?? 0;
+    final stats = json['journal_stats'] is Map<String, dynamic>
+        ? json['journal_stats'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+
+    return IndustryPlacement(
+      id: parseInt(json['id']),
+      studentId: parseInt(json['student_id']),
+      studentName: (json['student_name'] ?? 'Siswa').toString(),
+      studentIdentifier: (json['student_identifier'] ?? '-').toString(),
+      classroomName: (json['classroom_name'] ?? '-').toString(),
+      dudiId: parseInt(json['dudi_id']),
+      dudiName: (json['dudi_name'] ?? '-').toString(),
+      supervisorTeacherName:
+          (json['supervisor_teacher_name'] ?? '-').toString(),
+      startDate: json['start_date']?.toString(),
+      endDate: json['end_date']?.toString(),
+      status: (json['status'] ?? 'Aktif').toString(),
+      totalJournals: parseInt(stats['total']),
+      hadirCount: parseInt(stats['hadir']),
+      izinCount: parseInt(stats['izin']),
+      sakitCount: parseInt(stats['sakit']),
+      pendingJournalsCount: parseInt(stats['pending']),
+      assessment: json['assessment'] is Map<String, dynamic>
+          ? PklAssessmentModel.fromJson(
+              json['assessment'] as Map<String, dynamic>,
+            )
           : null,
     );
   }
